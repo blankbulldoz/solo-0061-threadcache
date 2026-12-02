@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #eceef5;
+  background: #11131a;
+  --panel: #1a1e29;
+  --line: #343c50;
+  --muted: #a6adc0;
+  --mint: #84dfbc;
+  --warm: #f3a86b;
+  --blue: #9ab5f5;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 300px; }
+h1, h2, p, dl { margin: 0; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.5rem); font-weight: 680; letter-spacing: -.025em; overflow-wrap: anywhere; }
+h2, summary { font-size: .98rem; font-weight: 650; }
+button, input, select { font: inherit; }
+button, input, select { min-height: 2.35rem; border: 1px solid var(--line); border-radius: 6px; color: inherit; background: #202638; padding: .45rem .7rem; }
+button { cursor: pointer; font-size: .83rem; white-space: nowrap; }
+button:enabled:hover { border-color: var(--mint); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--mint); border-color: var(--mint); color: #142820; font-weight: 650; }
+button.primary:enabled:hover { background: #a5ebd2; }
+:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+label { color: var(--muted); font-size: .8rem; }
+.muted { color: var(--muted); font-size: .82rem; line-height: 1.55; }
+.notice { padding: .7rem 1rem; margin-bottom: 1rem; background: #203830; border: 1px solid #417d68; border-radius: 8px; }
+.notice.error { background: #39292b; border-color: #975854; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: .82rem; }
+th, td { text-align: left; border-bottom: 1px solid var(--line); padding: .68rem .75rem; }
+th { color: var(--muted); font-size: .74rem; font-weight: 600; background: #151923; }
+td.detail { min-width: 11rem; white-space: normal; overflow-wrap: anywhere; }
+td.empty { color: var(--muted); padding: 1.25rem .9rem; }
+.badge { padding: .2rem .45rem; border-radius: 4px; background: #282e3e; }
+.badge.active { color: var(--mint); background: #233d36; }
+.badge.completed { color: var(--blue); background: #28334b; }
+.badge.cancelled, .badge.expired { color: var(--warm); background: #3f3129; }
+.mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }

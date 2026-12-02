@@ -1,0 +1,344 @@
+{
+  "name": "弦栈",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "wire",
+      "name": "本机 HTTP 与 JSON 边界",
+      "responsibility": "本机 HTTP 与 JSON 边界",
+      "files": [
+        "threadcache/faults.py",
+        "threadcache/fields.py",
+        "threadcache/codec.py",
+        "threadcache/routes.py",
+        "threadcache/httpd.py",
+        "threadcache/__main__.py",
+        "threadcache/webassets.py"
+      ]
+    },
+    {
+      "id": "model",
+      "name": "固定模型及因果注意力计算",
+      "responsibility": "固定模型及因果注意力计算",
+      "files": [
+        "threadcache/catalog.py",
+        "threadcache/weights.py",
+        "threadcache/words.py",
+        "threadcache/kernel.py"
+      ]
+    },
+    {
+      "id": "input",
+      "name": "运行配置、命令和请求约束",
+      "responsibility": "运行配置、命令和请求约束",
+      "files": [
+        "threadcache/settings.py",
+        "threadcache/requests.py",
+        "threadcache/commands.py"
+      ]
+    },
+    {
+      "id": "sampling",
+      "name": "独立采样位置和分布规则",
+      "responsibility": "独立采样位置和分布规则",
+      "files": [
+        "threadcache/sampler.py"
+      ]
+    },
+    {
+      "id": "pages",
+      "name": "因果页索引、页所有权和保留",
+      "responsibility": "因果页索引、页所有权和保留",
+      "files": [
+        "threadcache/page.py",
+        "threadcache/prefix.py",
+        "threadcache/reservation.py",
+        "threadcache/pool.py"
+      ]
+    },
+    {
+      "id": "clock",
+      "name": "步内批处理、预填、解码及终止",
+      "responsibility": "步内批处理、预填、解码及终止",
+      "files": [
+        "threadcache/engine.py",
+        "threadcache/clock.py",
+        "threadcache/prefill.py",
+        "threadcache/generate.py",
+        "threadcache/lifecycle.py"
+      ]
+    },
+    {
+      "id": "events",
+      "name": "有序观察证据和事件游标",
+      "responsibility": "有序观察证据和事件游标",
+      "files": [
+        "threadcache/events.py"
+      ]
+    },
+    {
+      "id": "journal",
+      "name": "操作持久化、修改游标与恢复",
+      "responsibility": "操作持久化、修改游标与恢复",
+      "files": [
+        "threadcache/service.py",
+        "threadcache/store.py",
+        "threadcache/journal.py",
+        "threadcache/reconstruction.py"
+      ]
+    },
+    {
+      "id": "archive",
+      "name": "档案证据、格式和重算判定",
+      "responsibility": "档案证据、格式和重算判定",
+      "files": [
+        "threadcache/archive.py"
+      ]
+    },
+    {
+      "id": "bench",
+      "name": "运行操作、页面与演示负载",
+      "responsibility": "运行操作、页面与演示负载",
+      "files": [
+        "threadcache/demo.py",
+        "threadcache/web/index.html",
+        "threadcache/web/styles.css",
+        "threadcache/web/layout.css",
+        "threadcache/web/main.js",
+        "threadcache/web/http.js",
+        "threadcache/web/render.js"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "open",
+      "name": "固定模型并创建运行",
+      "entry": "POST /api/runs",
+      "module_ids": [
+        "wire",
+        "model",
+        "input",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/runs",
+        "返回模型指纹和空运行"
+      ],
+      "success": "返回模型指纹和空运行",
+      "failure": "未知模型保持列表不变",
+      "verification": "python3 -m examples.walkthrough open"
+    },
+    {
+      "id": "submit",
+      "name": "提交并校验请求",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "input",
+        "clock",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "合法请求排队而拒绝无副作用"
+      ],
+      "success": "合法请求排队而拒绝无副作用",
+      "failure": "上下文、编号冲突或旧游标拒绝",
+      "verification": "python3 -m examples.walkthrough submit"
+    },
+    {
+      "id": "prefill",
+      "name": "实际预填并复用因果前缀页",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "model",
+        "pages",
+        "clock",
+        "events",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "同因果历史共享物理页"
+      ],
+      "success": "同因果历史共享物理页",
+      "failure": "相同后缀不同历史不复用",
+      "verification": "python3 -m examples.walkthrough prefill"
+    },
+    {
+      "id": "decode",
+      "name": "生成并完成请求",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "model",
+        "sampling",
+        "pages",
+        "clock",
+        "events",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "输出可见词元与结束事件"
+      ],
+      "success": "输出可见词元与结束事件",
+      "failure": "结束符不会当成输出，配额后不继续",
+      "verification": "python3 -m examples.walkthrough decode"
+    },
+    {
+      "id": "cancel",
+      "name": "撤销并释放请求所持资源",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "journal",
+        "clock",
+        "pages",
+        "events"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "保留生成文本且释放相应持有"
+      ],
+      "success": "保留生成文本且释放相应持有",
+      "failure": "已终止请求的重复取消被拒绝",
+      "verification": "python3 -m examples.walkthrough cancel"
+    },
+    {
+      "id": "expire",
+      "name": "按时钟终结等待请求",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "input",
+        "clock",
+        "pages",
+        "events",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "到期发生在本步接纳前"
+      ],
+      "success": "到期发生在本步接纳前",
+      "failure": "页池不足时冷队首阻挡热队尾",
+      "verification": "python3 -m examples.walkthrough expire"
+    },
+    {
+      "id": "evict",
+      "name": "在页池压力下重新接纳",
+      "entry": "POST /api/demo",
+      "module_ids": [
+        "wire",
+        "bench",
+        "pages",
+        "clock",
+        "events",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/demo",
+        "有序逐出最久未使用的空闲页"
+      ],
+      "success": "有序逐出最久未使用的空闲页",
+      "failure": "活动持有者、当前命中保持安全",
+      "verification": "python3 -m examples.walkthrough evict"
+    },
+    {
+      "id": "events",
+      "name": "从观察游标续看生成证据",
+      "entry": "GET /api/runs/{id}/events",
+      "module_ids": [
+        "wire",
+        "journal",
+        "clock",
+        "events"
+      ],
+      "steps": [
+        "GET /api/runs/{id}/events",
+        "两个窗口连续且无重叠"
+      ],
+      "success": "两个窗口连续且无重叠",
+      "failure": "越过最大游标得到错误",
+      "verification": "python3 -m examples.walkthrough events"
+    },
+    {
+      "id": "export",
+      "name": "导出版本化轨迹档案",
+      "entry": "GET /api/runs/{id}/archive",
+      "module_ids": [
+        "wire",
+        "journal",
+        "clock",
+        "archive",
+        "events"
+      ],
+      "steps": [
+        "GET /api/runs/{id}/archive",
+        "状态和轨迹都有规范摘要"
+      ],
+      "success": "状态和轨迹都有规范摘要",
+      "failure": "运行不存在时不生成档案",
+      "verification": "python3 -m examples.walkthrough export"
+    },
+    {
+      "id": "replay",
+      "name": "重新打开原库并独立重放档案",
+      "entry": "POST /api/replay",
+      "module_ids": [
+        "wire",
+        "model",
+        "clock",
+        "archive",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/replay",
+        "新库重算且重启证据一致"
+      ],
+      "success": "新库重算且重启证据一致",
+      "failure": "篡改、重封错误证据均被拒绝",
+      "verification": "python3 -m examples.walkthrough replay"
+    },
+    {
+      "id": "workbench",
+      "name": "浏览器创建、操作和观察运行",
+      "entry": "GET /",
+      "module_ids": [
+        "wire",
+        "bench",
+        "journal",
+        "clock",
+        "events"
+      ],
+      "steps": [
+        "GET /",
+        "中文工作台提供运行和轨迹入口"
+      ],
+      "success": "中文工作台提供运行和轨迹入口",
+      "failure": "未知页面返回结构化错误",
+      "verification": "python3 -m examples.walkthrough workbench"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "state_machine",
+      "resource_lifecycle",
+      "error_propagation",
+      "concurrency",
+      "versioning_audit",
+      "recovery_rollback",
+      "batch_transaction",
+      "export_freeze",
+      "ranking_reorder",
+      "time_semantics",
+      "capacity",
+      "policy_rules",
+      "lineage",
+      "snapshot_consistency"
+    ]
+  }
+}

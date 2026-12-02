@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>弦栈 · 自回归推理工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/layout.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><span class="mark" aria-hidden="true">≋</span><strong>弦栈</strong><span>自回归推理工作台</span></div>
+  <div class="run-picker"><label for="runs">推理运行</label><select id="runs"><option value="">选择运行</option></select></div>
+</header>
+<main>
+  <div class="runbar">
+    <div><h1 id="run-title">推理运行</h1><p id="run-caption" class="muted">载入演示或创建一轮推理。</p></div>
+    <div class="toolbar"><button id="demo-start">演示起点</button><button id="demo-played" class="primary">完整演示</button></div>
+  </div>
+  <p id="notice" role="status" class="notice" hidden></p>
+  <div class="workspace">
+    <section class="panel console" aria-labelledby="request-heading">
+      <div class="panel-head"><h2 id="request-heading">请求与生成流</h2>
+        <div class="toolbar"><span id="tick" class="clock">步时钟 · —</span><button id="step" disabled>推进一步</button><button id="multi-step" disabled>推进五步</button></div>
+      </div>
+      <dl id="counts" class="counts"></dl>
+      <div class="table-scroll"><table><thead><tr><th>请求</th><th>状态</th><th>提示</th><th>已生成</th><th>终止原因</th><th></th></tr></thead><tbody id="request-rows"></tbody></table></div>
+      <details class="form-drawer" id="submit-drawer">
+        <summary>提交推理请求</summary>
+        <form id="submit-form" class="field-grid">
+          <label>请求编号<input name="id" required pattern="[a-z0-9][a-z0-9_\-]{0,31}" placeholder="river-next"></label>
+          <label>提示词元编号<input name="prompt" required value="1,2,3,4" aria-describedby="legend"></label>
+          <label>输出配额<input name="limit" type="number" min="1" max="47" value="4" required></label>
+          <label>排队期限<input name="patience" type="number" min="2" max="64" value="8" required></label>
+          <label>采样温度<input name="temperature" type="number" min="0" max="2" step="any" value="0" required></label>
+          <label>随机种子<input name="seed" type="number" min="0" max="4294967295" value="0" required></label>
+          <p class="legend" id="legend"></p><button class="primary" type="submit" disabled>提交请求</button>
+        </form>
+      </details>
+    </section>
+    <aside class="panel pool" aria-labelledby="pool-heading">
+      <div class="panel-head"><h2 id="pool-heading">前缀页池</h2><span id="page-width" class="muted">—</span></div>
+      <div id="page-meter" class="page-meter" aria-hidden="true"></div>
+      <p id="page-summary" class="muted page-summary">等待运行数据</p>
+      <ol id="page-rows" class="page-rows"></ol>
+    </aside>
+    <section class="panel timeline" aria-labelledby="event-heading">
+      <div class="panel-head"><h2 id="event-heading">推理轨迹</h2><button id="more" hidden>继续读取</button></div>
+      <div class="table-scroll"><table><thead><tr><th>步</th><th>事件</th><th>请求</th><th>观测</th></tr></thead><tbody id="event-rows"></tbody></table></div>
+    </section>
+    <aside class="panel tools" aria-label="运行和档案工具">
+      <details class="form-drawer" open>
+        <summary>新建运行</summary>
+        <form id="create-form" class="field-grid">
+          <label>运行编号<input name="id" required pattern="[a-z0-9][a-z0-9_\-]{0,31}" placeholder="my-run"></label>
+          <label>模型<select name="model" required></select></label>
+          <label>每页词元<input name="page_size" type="number" min="2" max="8" value="2" required></label>
+          <label>页池容量<input name="pages" type="number" min="1" max="32" value="5" required></label>
+          <label>活动名额<input name="lanes" type="number" min="1" max="8" value="2" required></label>
+          <label>每步预算<input name="token_budget" type="number" min="1" max="48" value="5" required></label>
+          <button type="submit">创建运行</button>
+        </form>
+      </details>
+      <div class="archive"><h2>轨迹档案</h2><div class="toolbar"><button id="export" disabled>下载</button><button id="import">校验文件</button><input id="archive-file" type="file" accept=".json,application/json" hidden></div><p id="verification" class="muted" role="status"></p></div>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

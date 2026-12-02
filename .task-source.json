@@ -1,0 +1,3357 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "基础设施",
+  "project_subdirection": "ML训练与推理系统",
+  "supported_task_types": [
+    "功能开发",
+    "代码重构",
+    "功能优化",
+    "质量保障",
+    "技术讨论",
+    "问题排查与诊断",
+    "泛Agent需求"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "现有因果模型、页链和事件消费有可交付的新生成能力空间。",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/pool.py",
+        "threadcache/events.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "11 条生产走查与浏览器流程未证实残留的可复现缺陷。",
+      "source_anchors": [
+        "threadcache/engine.py",
+        "threadcache/service.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "运行状态编排和读取重建分别存在，能评估重新界定状态读写责任及档案兼容，轮次未分配。",
+      "source_anchors": [
+        "threadcache/journal.py",
+        "threadcache/service.py",
+        "threadcache/reconstruction.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "连续分批推进、终止和容量接纳均有现成行为和可观察兼容契约。",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/lifecycle.py",
+        "threadcache/pool.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "当前只有 Python 标准库与单一档案版本，本轮未确认有实际迁移目标和新旧环境。",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/store.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "冷热路径共享数值内核，页身份、概率与释放可由独立证据核对。",
+      "source_anchors": [
+        "threadcache/kernel.py",
+        "threadcache/prefix.py",
+        "threadcache/pool.py"
+      ]
+    },
+    "项目维护": {
+      "status": "unsupported",
+      "reason": "现有工作流能写运维材料，本轮未确认独立且需要复杂维护决策的交付。",
+      "source_anchors": [
+        "threadcache/journal.py",
+        "threadcache/archive.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "时钟回放、容量保留和页所有权可支撑分场景接纳策略决策。",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/pool.py",
+        "threadcache/reservation.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "supported",
+      "reason": "阻塞、重用和解码轨迹可以支撑归因，和技术讨论共用本轮席位。",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/prefill.py",
+        "threadcache/events.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "本机进程和持久化重启已有验证，未确立可区分的困难环境交接题。",
+      "source_anchors": [
+        "threadcache/httpd.py",
+        "threadcache/store.py",
+        "threadcache/service.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "supported",
+      "reason": "可从公开演示、两套模型和可重放输入构造跨工作站的外部工作材料。",
+      "source_anchors": [
+        "threadcache/demo.py",
+        "threadcache/archive.py",
+        "threadcache/pool.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "质量保障": 15,
+      "技术讨论": 15,
+      "泛Agent需求": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "model",
+      "label": "模型制品",
+      "relations": [
+        "run.pins.model"
+      ],
+      "invariants": [
+        "身份由权重、词表和内核版本决定"
+      ]
+    },
+    {
+      "id": "run",
+      "label": "推理运行",
+      "relations": [
+        "run.records.command"
+      ],
+      "invariants": [
+        "固定设置"
+      ]
+    },
+    {
+      "id": "command",
+      "label": "操作记录",
+      "relations": [
+        "command.changes.run"
+      ],
+      "invariants": [
+        "游标追加"
+      ]
+    },
+    {
+      "id": "request",
+      "label": "推理请求",
+      "relations": [
+        "request.belongs.run"
+      ],
+      "invariants": [
+        "上下文与期限合法"
+      ]
+    },
+    {
+      "id": "sequence",
+      "label": "生成序列",
+      "relations": [
+        "sequence.implements.request"
+      ],
+      "invariants": [
+        "输出只追加"
+      ]
+    },
+    {
+      "id": "page",
+      "label": "前缀页",
+      "relations": [
+        "page.linked.by.sequence"
+      ],
+      "invariants": [
+        "整页索引含完整前缀"
+      ]
+    },
+    {
+      "id": "reservation",
+      "label": "保留页",
+      "relations": [
+        "reservation.belongs.sequence"
+      ],
+      "invariants": [
+        "未落位加物理页不超限"
+      ]
+    },
+    {
+      "id": "event",
+      "label": "推理事件",
+      "relations": [
+        "event.observes.run"
+      ],
+      "invariants": [
+        "读游标次序稳定"
+      ]
+    },
+    {
+      "id": "archive",
+      "label": "轨迹档案",
+      "relations": [
+        "archive.spans.command",
+        "archive.pins.model"
+      ],
+      "invariants": [
+        "完整性及重算结果均通过"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "run",
+      "states": [
+        "absent",
+        "opened",
+        "progressed"
+      ],
+      "transitions": [
+        "absent->opened",
+        "opened->progressed",
+        "progressed->progressed"
+      ],
+      "invariants": [
+        "预期游标由操作数给出"
+      ]
+    },
+    {
+      "subject": "request",
+      "states": [
+        "queued",
+        "active",
+        "completed",
+        "cancelled",
+        "expired"
+      ],
+      "transitions": [
+        "queued->active",
+        "queued->cancelled",
+        "queued->expired",
+        "active->completed",
+        "active->cancelled"
+      ],
+      "invariants": [
+        "终端状态不能再推进"
+      ]
+    },
+    {
+      "subject": "page",
+      "states": [
+        "private",
+        "shared",
+        "idle",
+        "freed"
+      ],
+      "transitions": [
+        "private->shared",
+        "private->freed",
+        "shared->idle",
+        "idle->shared",
+        "idle->freed"
+      ],
+      "invariants": [
+        "有持有人时不得逐出"
+      ]
+    },
+    {
+      "subject": "reservation",
+      "states": [
+        "absent",
+        "reserved",
+        "materialized",
+        "released"
+      ],
+      "transitions": [
+        "absent->reserved",
+        "reserved->materialized",
+        "reserved->released"
+      ],
+      "invariants": [
+        "开页消费原请求的预留"
+      ]
+    },
+    {
+      "subject": "archive",
+      "states": [
+        "received",
+        "checked",
+        "verified",
+        "rejected"
+      ],
+      "transitions": [
+        "received->checked",
+        "received->rejected",
+        "checked->verified",
+        "checked->rejected"
+      ],
+      "invariants": [
+        "模型身份及两个摘要必须重算匹配"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "跨模型重建",
+      "occupied_by": [
+        "lineage"
+      ],
+      "available": true
+    },
+    {
+      "family": "上下文边界",
+      "occupied_by": [
+        "capacity"
+      ],
+      "available": true
+    },
+    {
+      "family": "操作并发",
+      "occupied_by": [
+        "concurrency"
+      ],
+      "available": true
+    },
+    {
+      "family": "因果同一性",
+      "occupied_by": [
+        "lineage"
+      ],
+      "available": true
+    },
+    {
+      "family": "预填工作量",
+      "occupied_by": [
+        "capacity"
+      ],
+      "available": true
+    },
+    {
+      "family": "数值推理",
+      "occupied_by": [
+        "policy_rules"
+      ],
+      "available": true
+    },
+    {
+      "family": "随机轨迹",
+      "occupied_by": [
+        "policy_rules"
+      ],
+      "available": true
+    },
+    {
+      "family": "停止契约",
+      "occupied_by": [
+        "state_machine"
+      ],
+      "available": true
+    },
+    {
+      "family": "尾页语义",
+      "occupied_by": [
+        "resource_lifecycle"
+      ],
+      "available": true
+    },
+    {
+      "family": "容量保留",
+      "occupied_by": [
+        "capacity"
+      ],
+      "available": true
+    },
+    {
+      "family": "共享生命周期",
+      "occupied_by": [
+        "resource_lifecycle"
+      ],
+      "available": true
+    },
+    {
+      "family": "终止稳定性",
+      "occupied_by": [
+        "state_machine"
+      ],
+      "available": true
+    },
+    {
+      "family": "截止边界",
+      "occupied_by": [
+        "time_semantics"
+      ],
+      "available": true
+    },
+    {
+      "family": "排队语义",
+      "occupied_by": [
+        "ranking_reorder"
+      ],
+      "available": true
+    },
+    {
+      "family": "连续解码顺序",
+      "occupied_by": [
+        "ranking_reorder"
+      ],
+      "available": true
+    },
+    {
+      "family": "回收资格",
+      "occupied_by": [
+        "resource_lifecycle"
+      ],
+      "available": true
+    },
+    {
+      "family": "观察连续性",
+      "occupied_by": [
+        "snapshot_consistency"
+      ],
+      "available": true
+    },
+    {
+      "family": "重放证据",
+      "occupied_by": [
+        "export_freeze"
+      ],
+      "available": true
+    },
+    {
+      "family": "独立重算",
+      "occupied_by": [
+        "recovery_rollback"
+      ],
+      "available": true
+    },
+    {
+      "family": "浏览器观察",
+      "occupied_by": [
+        "snapshot_consistency"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "model",
+      "anchor": "threadcache/catalog.py · get_model",
+      "entry": "POST /api/runs",
+      "distinct_outcome": "模型指纹在固定时：权重目录与历史运行绑定",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "context",
+      "anchor": "threadcache/requests.py · parse_request",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "模型上下文在校验时：超限拒绝且无操作提交",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "commands",
+      "anchor": "threadcache/service.py · change",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "操作游标在提交时：竞争操作得到写入或冲突",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "prefix",
+      "anchor": "threadcache/prefix.py · hits",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "因果前缀在预填时：不同祖先产生不同物理链",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "reuse",
+      "anchor": "threadcache/pool.py · probe",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "预填充预算在接纳时：同一步后来的请求可看到先建立的页",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "attention",
+      "anchor": "threadcache/kernel.py · token_cell",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "注意力上下文在已预填时：同一目标输入的冷热 logits 语义一致",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "sampling",
+      "anchor": "threadcache/sampler.py · choose",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "抽样位置在解码时：不同批次安排不移动单请求抽样流",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "stop",
+      "anchor": "threadcache/generate.py · decode_one",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "结束符在终止时：停止后保留已发出的输出位置",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "limit",
+      "anchor": "threadcache/generate.py · decode_one",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "输出配额在终止时：终点输出和页释放同时可核对",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "reserve",
+      "anchor": "threadcache/pool.py · admit",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "保留页在活动时：后续开页消耗对应预留",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "owner",
+      "anchor": "threadcache/pool.py · release",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "持有关系在共享时：其他分支保有页号及解码上下文",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "terminal",
+      "anchor": "threadcache/engine.py · cancel",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "终止记录在撤销时：冲突操作不生成第二终止事件",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "deadline",
+      "anchor": "threadcache/lifecycle.py · expire",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "排队截止在到期时：冷队首终止后队尾才可前进",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "fifo",
+      "anchor": "threadcache/clock.py · _admit_waiting",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "等待队列在受阻时：队首的阻塞原因可用轨迹定位",
+      "mechanism": "ranking_reorder"
+    },
+    {
+      "id": "round-order",
+      "anchor": "threadcache/clock.py · advance",
+      "entry": "POST /api/runs/{id}/commands",
+      "distinct_outcome": "活动名额在运行时：预算不足时活动顺序保留轮转权",
+      "mechanism": "ranking_reorder"
+    },
+    {
+      "id": "eviction",
+      "anchor": "threadcache/pool.py · _idle",
+      "entry": "POST /api/demo",
+      "distinct_outcome": "可回收页在逐出时：轨迹公开实际被回收的稳定页号",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "tail",
+      "anchor": "threadcache/events.py · read",
+      "entry": "GET /api/runs/{id}/events",
+      "distinct_outcome": "事件位置在观察时：游标分页复原原始顺序",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "snapshot",
+      "anchor": "threadcache/archive.py · seal",
+      "entry": "GET /api/runs/{id}/archive",
+      "distinct_outcome": "档案状态在封存时：导出的迁移输入包含双摘要",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "proof",
+      "anchor": "threadcache/archive.py · verify",
+      "entry": "POST /api/replay",
+      "distinct_outcome": "档案校验在重放时：伪造一致校验的证据仍可拒绝",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "readview",
+      "anchor": "threadcache/web/main.js · nextEvents",
+      "entry": "GET /",
+      "distinct_outcome": "浏览器运行在切换时：界面已知快照能对齐渲染出的事件边界",
+      "mechanism": "snapshot_consistency"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "open",
+      "description": "创建使用模型目录的身份，还要能抵抗新输入引用不存在权重",
+      "observable_failure": "用户看到库中存在无法重建的运行"
+    },
+    {
+      "workflow_id": "submit",
+      "description": "同一操作同时受上下文、页空间和写入游标约束",
+      "observable_failure": "资源不足请求污染序列或日志"
+    },
+    {
+      "workflow_id": "prefill",
+      "description": "命中由完整上下文决定，计算只处理剩余词元",
+      "observable_failure": "相同页内词元导致读取错误注意力状态"
+    },
+    {
+      "workflow_id": "decode",
+      "description": "截止条件决定是否还要更新上下文及输出",
+      "observable_failure": "把结束符写入可见流或用旧上下文计算"
+    },
+    {
+      "workflow_id": "cancel",
+      "description": "单个请求撤销后不再占容量，但共享持有人仍需其页",
+      "observable_failure": "共享页误删或保留容量泄漏"
+    },
+    {
+      "workflow_id": "expire",
+      "description": "队首过期与页容量阻塞在同场决定队尾何时接纳",
+      "observable_failure": "截止边界上出现不该发出的结果"
+    },
+    {
+      "workflow_id": "evict",
+      "description": "请求需要新页且旧页还可能被命中或引用",
+      "observable_failure": "逐出有效上下文或容量账失真"
+    },
+    {
+      "workflow_id": "events",
+      "description": "快照重建与追加游标共同决定连续证据",
+      "observable_failure": "观察者漏读或重复词元"
+    },
+    {
+      "workflow_id": "export",
+      "description": "操作、模型身份和状态证据需来自同一快照",
+      "observable_failure": "档案在别处按自身操作无法重算"
+    },
+    {
+      "workflow_id": "replay",
+      "description": "内容自洽档案仍可能与真实数值状态冲突",
+      "observable_failure": "校验值正确即错误判定轨迹可信"
+    },
+    {
+      "workflow_id": "workbench",
+      "description": "操作游标与事件游标有不同推进基准",
+      "observable_failure": "界面误把他处追加后的证据算进较旧运行视图"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "功能开发-model",
+      "task_type": "功能开发",
+      "capability_family": "跨模型重建",
+      "subject": "模型指纹",
+      "state": "固定",
+      "invariant": "仅确定性模型身份可以重建原运行",
+      "observable": "权重隔离制品工作区",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/catalog.py",
+        "threadcache/weights.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/catalog.py",
+          "threadcache/weights.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "get_model",
+          "identity",
+          "load"
+        ]
+      },
+      "extension_seam_id": "model"
+    },
+    {
+      "id": "功能开发-context",
+      "task_type": "功能开发",
+      "capability_family": "上下文边界",
+      "subject": "模型上下文",
+      "state": "校验",
+      "invariant": "提示和输出配额之和不能超过模型上下文与空池容量",
+      "observable": "上下文压缩接入",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/requests.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/requests.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "parse_request",
+          "append"
+        ]
+      },
+      "extension_seam_id": "context"
+    },
+    {
+      "id": "功能开发-commands",
+      "task_type": "功能开发",
+      "capability_family": "操作并发",
+      "subject": "操作游标",
+      "state": "提交",
+      "invariant": "只有最新操作游标可写入原子记录",
+      "observable": "命令暂存与提交组",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "threadcache/service.py",
+        "threadcache/store.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/service.py",
+          "threadcache/store.py"
+        ],
+        "functions": [
+          "change",
+          "transaction"
+        ]
+      },
+      "extension_seam_id": "commands"
+    },
+    {
+      "id": "功能开发-prefix",
+      "task_type": "功能开发",
+      "capability_family": "因果同一性",
+      "subject": "因果前缀",
+      "state": "预填",
+      "invariant": "模型和祖先提示均相同才连续命中",
+      "observable": "分叉请求上下文",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/prefix.py",
+        "threadcache/prefill.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/prefix.py",
+          "threadcache/prefill.py"
+        ],
+        "functions": [
+          "hits",
+          "fill"
+        ]
+      },
+      "extension_seam_id": "prefix"
+    },
+    {
+      "id": "功能开发-reuse",
+      "task_type": "功能开发",
+      "capability_family": "预填工作量",
+      "subject": "预填充预算",
+      "state": "接纳",
+      "invariant": "命中页减少本步未计算词元",
+      "observable": "草稿阶段推进",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "probe",
+          "_admit_waiting"
+        ]
+      },
+      "extension_seam_id": "reuse"
+    },
+    {
+      "id": "功能开发-attention",
+      "task_type": "功能开发",
+      "capability_family": "数值推理",
+      "subject": "注意力上下文",
+      "state": "已预填",
+      "invariant": "每个新位置读取之前全部因果键值",
+      "observable": "生成约束上下文",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/kernel.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/kernel.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "token_cell",
+          "context"
+        ]
+      },
+      "extension_seam_id": "attention"
+    },
+    {
+      "id": "功能开发-sampling",
+      "task_type": "功能开发",
+      "capability_family": "随机轨迹",
+      "subject": "抽样位置",
+      "state": "解码",
+      "invariant": "请求种子与抽样位置独立于活动请求轮转",
+      "observable": "同一请求采样重演档",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/sampler.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/sampler.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "choose",
+          "decode_one"
+        ]
+      },
+      "extension_seam_id": "sampling"
+    },
+    {
+      "id": "功能开发-stop",
+      "task_type": "功能开发",
+      "capability_family": "停止契约",
+      "subject": "结束符",
+      "state": "终止",
+      "invariant": "结束符进入轨迹而不进入可见文本",
+      "observable": "跨词元结构输出",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "decode_one",
+          "finish"
+        ]
+      },
+      "extension_seam_id": "stop"
+    },
+    {
+      "id": "功能开发-limit",
+      "task_type": "功能开发",
+      "capability_family": "尾页语义",
+      "subject": "输出配额",
+      "state": "终止",
+      "invariant": "最终词元可见并终止且无需加入后续上下文",
+      "observable": "请求最大长度预估",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "decode_one",
+          "release"
+        ]
+      },
+      "extension_seam_id": "limit"
+    },
+    {
+      "id": "功能开发-reserve",
+      "task_type": "功能开发",
+      "capability_family": "容量保留",
+      "subject": "保留页",
+      "state": "活动",
+      "invariant": "实页与未落位保留的和不超过物理页数",
+      "observable": "暂停与恢复接入",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/reservation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/reservation.py"
+        ],
+        "functions": [
+          "admit",
+          "consume"
+        ]
+      },
+      "extension_seam_id": "reserve"
+    },
+    {
+      "id": "功能开发-owner",
+      "task_type": "功能开发",
+      "capability_family": "共享生命周期",
+      "subject": "持有关系",
+      "state": "共享",
+      "invariant": "撤销只移除目标的持有关系",
+      "observable": "分叉持有者编组",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "release",
+          "finish"
+        ]
+      },
+      "extension_seam_id": "owner"
+    },
+    {
+      "id": "功能开发-terminal",
+      "task_type": "功能开发",
+      "capability_family": "终止稳定性",
+      "subject": "终止记录",
+      "state": "撤销",
+      "invariant": "终止后不可重复撤销并保留输出",
+      "observable": "取消组及败者生命周期",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/engine.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/engine.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "cancel",
+          "finish"
+        ]
+      },
+      "extension_seam_id": "terminal"
+    },
+    {
+      "id": "功能开发-deadline",
+      "task_type": "功能开发",
+      "capability_family": "截止边界",
+      "subject": "排队截止",
+      "state": "到期",
+      "invariant": "本步到期先于接纳",
+      "observable": "期限规划单",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "threadcache/lifecycle.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/lifecycle.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "expire",
+          "advance"
+        ]
+      },
+      "extension_seam_id": "deadline"
+    },
+    {
+      "id": "功能开发-fifo",
+      "task_type": "功能开发",
+      "capability_family": "排队语义",
+      "subject": "等待队列",
+      "state": "受阻",
+      "invariant": "热队尾不可越过无法接纳的队首",
+      "observable": "流量预热入口",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/engine.py"
+        ],
+        "functions": [
+          "_admit_waiting",
+          "submit"
+        ]
+      },
+      "extension_seam_id": "fifo"
+    },
+    {
+      "id": "功能开发-round-order",
+      "task_type": "功能开发",
+      "capability_family": "连续解码顺序",
+      "subject": "活动名额",
+      "state": "运行",
+      "invariant": "已在活动队列的每轮至多解码一次",
+      "observable": "在线请求订阅",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "advance",
+          "decode_one"
+        ]
+      },
+      "extension_seam_id": "round-order"
+    },
+    {
+      "id": "功能开发-eviction",
+      "task_type": "功能开发",
+      "capability_family": "回收资格",
+      "subject": "可回收页",
+      "state": "逐出",
+      "invariant": "仅空闲且未命中的页参与逐出",
+      "observable": "页压力回放工具",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/pool.py",
+        "threadcache/prefix.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/pool.py",
+          "threadcache/prefix.py"
+        ],
+        "functions": [
+          "_idle",
+          "admit",
+          "remove"
+        ]
+      },
+      "extension_seam_id": "eviction"
+    },
+    {
+      "id": "功能开发-tail",
+      "task_type": "功能开发",
+      "capability_family": "观察连续性",
+      "subject": "事件位置",
+      "state": "观察",
+      "invariant": "事件按稳定序号追加并从已读位置续读",
+      "observable": "可恢复消费者订阅",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/events.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/events.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "read",
+          "events"
+        ]
+      },
+      "extension_seam_id": "tail"
+    },
+    {
+      "id": "功能开发-snapshot",
+      "task_type": "功能开发",
+      "capability_family": "重放证据",
+      "subject": "档案状态",
+      "state": "封存",
+      "invariant": "快照和事件均基于同一运行操作序列",
+      "observable": "制品绑定的档案比较",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "seal",
+          "export"
+        ]
+      },
+      "extension_seam_id": "snapshot"
+    },
+    {
+      "id": "功能开发-proof",
+      "task_type": "功能开发",
+      "capability_family": "独立重算",
+      "subject": "档案校验",
+      "state": "重放",
+      "invariant": "整体校验正确还须在本机重算匹配",
+      "observable": "跨机重放凭据",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/reconstruction.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/reconstruction.py"
+        ],
+        "functions": [
+          "verify",
+          "reconstruct"
+        ]
+      },
+      "extension_seam_id": "proof"
+    },
+    {
+      "id": "功能开发-readview",
+      "task_type": "功能开发",
+      "capability_family": "浏览器观察",
+      "subject": "浏览器运行",
+      "state": "切换",
+      "invariant": "运行和事件游标分别代表不同进度",
+      "observable": "可共享推理回放链接",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/web/main.js",
+        "threadcache/web/render.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/web/main.js",
+          "threadcache/web/render.js"
+        ],
+        "functions": [
+          "nextEvents",
+          "showRun"
+        ]
+      },
+      "extension_seam_id": "readview"
+    },
+    {
+      "id": "功能优化-model",
+      "task_type": "功能优化",
+      "capability_family": "跨模型重建",
+      "subject": "模型指纹",
+      "state": "固定",
+      "invariant": "仅确定性模型身份可以重建原运行",
+      "observable": "恢复时提供模型身份差异凭据",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/catalog.py",
+        "threadcache/weights.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/catalog.py",
+          "threadcache/weights.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "get_model",
+          "identity",
+          "load"
+        ]
+      },
+      "workflow_ids": [
+        "open"
+      ]
+    },
+    {
+      "id": "功能优化-context",
+      "task_type": "功能优化",
+      "capability_family": "上下文边界",
+      "subject": "模型上下文",
+      "state": "校验",
+      "invariant": "提示和输出配额之和不能超过模型上下文与空池容量",
+      "observable": "考虑活跃生成长度的提交行为",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/requests.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/requests.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "parse_request",
+          "append"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "功能优化-commands",
+      "task_type": "功能优化",
+      "capability_family": "操作并发",
+      "subject": "操作游标",
+      "state": "提交",
+      "invariant": "只有最新操作游标可写入原子记录",
+      "observable": "批量顺序操作与同一接纳边界",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "threadcache/service.py",
+        "threadcache/store.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/service.py",
+          "threadcache/store.py"
+        ],
+        "functions": [
+          "change",
+          "transaction"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "功能优化-prefix",
+      "task_type": "功能优化",
+      "capability_family": "因果同一性",
+      "subject": "因果前缀",
+      "state": "预填",
+      "invariant": "模型和祖先提示均相同才连续命中",
+      "observable": "部分前缀可重建接纳",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/prefix.py",
+        "threadcache/prefill.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/prefix.py",
+          "threadcache/prefill.py"
+        ],
+        "functions": [
+          "hits",
+          "fill"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "功能优化-reuse",
+      "task_type": "功能优化",
+      "capability_family": "预填工作量",
+      "subject": "预填充预算",
+      "state": "接纳",
+      "invariant": "命中页减少本步未计算词元",
+      "observable": "分步预填与已有解码交织",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "probe",
+          "_admit_waiting"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "功能优化-attention",
+      "task_type": "功能优化",
+      "capability_family": "数值推理",
+      "subject": "注意力上下文",
+      "state": "已预填",
+      "invariant": "每个新位置读取之前全部因果键值",
+      "observable": "按已有上下文提供受限推理轨迹",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/kernel.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/kernel.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "token_cell",
+          "context"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "功能优化-sampling",
+      "task_type": "功能优化",
+      "capability_family": "随机轨迹",
+      "subject": "抽样位置",
+      "state": "解码",
+      "invariant": "请求种子与抽样位置独立于活动请求轮转",
+      "observable": "分段续跑保留本地采样位置",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/sampler.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/sampler.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "choose",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "功能优化-stop",
+      "task_type": "功能优化",
+      "capability_family": "停止契约",
+      "subject": "结束符",
+      "state": "终止",
+      "invariant": "结束符进入轨迹而不进入可见文本",
+      "observable": "跨词元停止串保持流一致",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "decode_one",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "功能优化-limit",
+      "task_type": "功能优化",
+      "capability_family": "尾页语义",
+      "subject": "输出配额",
+      "state": "终止",
+      "invariant": "最终词元可见并终止且无需加入后续上下文",
+      "observable": "结束边界预算可见性",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "decode_one",
+          "release"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "功能优化-reserve",
+      "task_type": "功能优化",
+      "capability_family": "容量保留",
+      "subject": "保留页",
+      "state": "活动",
+      "invariant": "实页与未落位保留的和不超过物理页数",
+      "observable": "容量紧张时暂停活动请求",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/reservation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/reservation.py"
+        ],
+        "functions": [
+          "admit",
+          "consume"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "功能优化-owner",
+      "task_type": "功能优化",
+      "capability_family": "共享生命周期",
+      "subject": "持有关系",
+      "state": "共享",
+      "invariant": "撤销只移除目标的持有关系",
+      "observable": "共享状态下按优先级取消",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "release",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "功能优化-terminal",
+      "task_type": "功能优化",
+      "capability_family": "终止稳定性",
+      "subject": "终止记录",
+      "state": "撤销",
+      "invariant": "终止后不可重复撤销并保留输出",
+      "observable": "终止后后到命令的显示语义",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/engine.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/engine.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "cancel",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "功能优化-deadline",
+      "task_type": "功能优化",
+      "capability_family": "截止边界",
+      "subject": "排队截止",
+      "state": "到期",
+      "invariant": "本步到期先于接纳",
+      "observable": "队列期限和等待优先级协调",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "threadcache/lifecycle.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/lifecycle.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "expire",
+          "advance"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "功能优化-fifo",
+      "task_type": "功能优化",
+      "capability_family": "排队语义",
+      "subject": "等待队列",
+      "state": "受阻",
+      "invariant": "热队尾不可越过无法接纳的队首",
+      "observable": "根据可收回页选择队首",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/engine.py"
+        ],
+        "functions": [
+          "_admit_waiting",
+          "submit"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "功能优化-round-order",
+      "task_type": "功能优化",
+      "capability_family": "连续解码顺序",
+      "subject": "活动名额",
+      "state": "运行",
+      "invariant": "已在活动队列的每轮至多解码一次",
+      "observable": "有界轮转与请求消费顺序",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "advance",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "功能优化-eviction",
+      "task_type": "功能优化",
+      "capability_family": "回收资格",
+      "subject": "可回收页",
+      "state": "逐出",
+      "invariant": "仅空闲且未命中的页参与逐出",
+      "observable": "回收后按共享需求续算",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/pool.py",
+        "threadcache/prefix.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/pool.py",
+          "threadcache/prefix.py"
+        ],
+        "functions": [
+          "_idle",
+          "admit",
+          "remove"
+        ]
+      },
+      "workflow_ids": [
+        "evict"
+      ]
+    },
+    {
+      "id": "功能优化-tail",
+      "task_type": "功能优化",
+      "capability_family": "观察连续性",
+      "subject": "事件位置",
+      "state": "观察",
+      "invariant": "事件按稳定序号追加并从已读位置续读",
+      "observable": "轨迹分页对齐冻结视图",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/events.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/events.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "read",
+          "events"
+        ]
+      },
+      "workflow_ids": [
+        "events"
+      ]
+    },
+    {
+      "id": "功能优化-snapshot",
+      "task_type": "功能优化",
+      "capability_family": "重放证据",
+      "subject": "档案状态",
+      "state": "封存",
+      "invariant": "快照和事件均基于同一运行操作序列",
+      "observable": "按阶段封存档案供复核",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "seal",
+          "export"
+        ]
+      },
+      "workflow_ids": [
+        "export"
+      ]
+    },
+    {
+      "id": "功能优化-proof",
+      "task_type": "功能优化",
+      "capability_family": "独立重算",
+      "subject": "档案校验",
+      "state": "重放",
+      "invariant": "整体校验正确还须在本机重算匹配",
+      "observable": "重放缺权重时的分层错误结果",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/reconstruction.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/reconstruction.py"
+        ],
+        "functions": [
+          "verify",
+          "reconstruct"
+        ]
+      },
+      "workflow_ids": [
+        "replay"
+      ]
+    },
+    {
+      "id": "功能优化-readview",
+      "task_type": "功能优化",
+      "capability_family": "浏览器观察",
+      "subject": "浏览器运行",
+      "state": "切换",
+      "invariant": "运行和事件游标分别代表不同进度",
+      "observable": "刷新恢复已观察的词元进度",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/web/main.js",
+        "threadcache/web/render.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/web/main.js",
+          "threadcache/web/render.js"
+        ],
+        "functions": [
+          "nextEvents",
+          "showRun"
+        ]
+      },
+      "workflow_ids": [
+        "workbench"
+      ]
+    },
+    {
+      "id": "质量保障-model",
+      "task_type": "质量保障",
+      "capability_family": "跨模型重建",
+      "subject": "模型指纹",
+      "state": "固定",
+      "invariant": "仅确定性模型身份可以重建原运行",
+      "observable": "从权重独立对齐模型身份",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/catalog.py",
+        "threadcache/weights.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/catalog.py",
+          "threadcache/weights.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "get_model",
+          "identity",
+          "load"
+        ]
+      },
+      "workflow_ids": [
+        "open"
+      ]
+    },
+    {
+      "id": "质量保障-context",
+      "task_type": "质量保障",
+      "capability_family": "上下文边界",
+      "subject": "模型上下文",
+      "state": "校验",
+      "invariant": "提示和输出配额之和不能超过模型上下文与空池容量",
+      "observable": "上下文边界与全池上限反例",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/requests.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/requests.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "parse_request",
+          "append"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "质量保障-commands",
+      "task_type": "质量保障",
+      "capability_family": "操作并发",
+      "subject": "操作游标",
+      "state": "提交",
+      "invariant": "只有最新操作游标可写入原子记录",
+      "observable": "并发游标一致性见证",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "threadcache/service.py",
+        "threadcache/store.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/service.py",
+          "threadcache/store.py"
+        ],
+        "functions": [
+          "change",
+          "transaction"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "质量保障-prefix",
+      "task_type": "质量保障",
+      "capability_family": "因果同一性",
+      "subject": "因果前缀",
+      "state": "预填",
+      "invariant": "模型和祖先提示均相同才连续命中",
+      "observable": "祖先不同的前缀别名反例",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/prefix.py",
+        "threadcache/prefill.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/prefix.py",
+          "threadcache/prefill.py"
+        ],
+        "functions": [
+          "hits",
+          "fill"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "质量保障-reuse",
+      "task_type": "质量保障",
+      "capability_family": "预填工作量",
+      "subject": "预填充预算",
+      "state": "接纳",
+      "invariant": "命中页减少本步未计算词元",
+      "observable": "冷热工作量用量核验",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "probe",
+          "_admit_waiting"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "质量保障-attention",
+      "task_type": "质量保障",
+      "capability_family": "数值推理",
+      "subject": "注意力上下文",
+      "state": "已预填",
+      "invariant": "每个新位置读取之前全部因果键值",
+      "observable": "因果注意力独立数值轨迹",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/kernel.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/kernel.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "token_cell",
+          "context"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "质量保障-sampling",
+      "task_type": "质量保障",
+      "capability_family": "随机轨迹",
+      "subject": "抽样位置",
+      "state": "解码",
+      "invariant": "请求种子与抽样位置独立于活动请求轮转",
+      "observable": "轮转扰动后的抽样证据",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/sampler.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/sampler.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "choose",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "质量保障-stop",
+      "task_type": "质量保障",
+      "capability_family": "停止契约",
+      "subject": "结束符",
+      "state": "终止",
+      "invariant": "结束符进入轨迹而不进入可见文本",
+      "observable": "结束符和可见字串分离验证",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "decode_one",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "质量保障-limit",
+      "task_type": "质量保障",
+      "capability_family": "尾页语义",
+      "subject": "输出配额",
+      "state": "终止",
+      "invariant": "最终词元可见并终止且无需加入后续上下文",
+      "observable": "配额边界最后词元证据",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "decode_one",
+          "release"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "质量保障-reserve",
+      "task_type": "质量保障",
+      "capability_family": "容量保留",
+      "subject": "保留页",
+      "state": "活动",
+      "invariant": "实页与未落位保留的和不超过物理页数",
+      "observable": "最坏预算与实际页账守恒",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/reservation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/reservation.py"
+        ],
+        "functions": [
+          "admit",
+          "consume"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "质量保障-owner",
+      "task_type": "质量保障",
+      "capability_family": "共享生命周期",
+      "subject": "持有关系",
+      "state": "共享",
+      "invariant": "撤销只移除目标的持有关系",
+      "observable": "取消共享持有人后输出等价",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "release",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "质量保障-terminal",
+      "task_type": "质量保障",
+      "capability_family": "终止稳定性",
+      "subject": "终止记录",
+      "state": "撤销",
+      "invariant": "终止后不可重复撤销并保留输出",
+      "observable": "终止幂等观测的一次性证据",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/engine.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/engine.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "cancel",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "质量保障-deadline",
+      "task_type": "质量保障",
+      "capability_family": "截止边界",
+      "subject": "排队截止",
+      "state": "到期",
+      "invariant": "本步到期先于接纳",
+      "observable": "到期前后可接纳性证明",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "threadcache/lifecycle.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/lifecycle.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "expire",
+          "advance"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "质量保障-fifo",
+      "task_type": "质量保障",
+      "capability_family": "排队语义",
+      "subject": "等待队列",
+      "state": "受阻",
+      "invariant": "热队尾不可越过无法接纳的队首",
+      "observable": "队首饥饿与清队反例",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/engine.py"
+        ],
+        "functions": [
+          "_admit_waiting",
+          "submit"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "质量保障-round-order",
+      "task_type": "质量保障",
+      "capability_family": "连续解码顺序",
+      "subject": "活动名额",
+      "state": "运行",
+      "invariant": "已在活动队列的每轮至多解码一次",
+      "observable": "步跨度下公平性对照",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "advance",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "质量保障-eviction",
+      "task_type": "质量保障",
+      "capability_family": "回收资格",
+      "subject": "可回收页",
+      "state": "逐出",
+      "invariant": "仅空闲且未命中的页参与逐出",
+      "observable": "活页和命中保护反例",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/pool.py",
+        "threadcache/prefix.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/pool.py",
+          "threadcache/prefix.py"
+        ],
+        "functions": [
+          "_idle",
+          "admit",
+          "remove"
+        ]
+      },
+      "workflow_ids": [
+        "evict"
+      ]
+    },
+    {
+      "id": "质量保障-tail",
+      "task_type": "质量保障",
+      "capability_family": "观察连续性",
+      "subject": "事件位置",
+      "state": "观察",
+      "invariant": "事件按稳定序号追加并从已读位置续读",
+      "observable": "读游标续接不缺口证明",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/events.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/events.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "read",
+          "events"
+        ]
+      },
+      "workflow_ids": [
+        "events"
+      ]
+    },
+    {
+      "id": "质量保障-snapshot",
+      "task_type": "质量保障",
+      "capability_family": "重放证据",
+      "subject": "档案状态",
+      "state": "封存",
+      "invariant": "快照和事件均基于同一运行操作序列",
+      "observable": "导出摘要和实时状态双向对照",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "seal",
+          "export"
+        ]
+      },
+      "workflow_ids": [
+        "export"
+      ]
+    },
+    {
+      "id": "质量保障-proof",
+      "task_type": "质量保障",
+      "capability_family": "独立重算",
+      "subject": "档案校验",
+      "state": "重放",
+      "invariant": "整体校验正确还须在本机重算匹配",
+      "observable": "重封错误摘要的拒绝验证",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/reconstruction.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/reconstruction.py"
+        ],
+        "functions": [
+          "verify",
+          "reconstruct"
+        ]
+      },
+      "workflow_ids": [
+        "replay"
+      ]
+    },
+    {
+      "id": "质量保障-readview",
+      "task_type": "质量保障",
+      "capability_family": "浏览器观察",
+      "subject": "浏览器运行",
+      "state": "切换",
+      "invariant": "运行和事件游标分别代表不同进度",
+      "observable": "双观察者快照交错证据",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/web/main.js",
+        "threadcache/web/render.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/web/main.js",
+          "threadcache/web/render.js"
+        ],
+        "functions": [
+          "nextEvents",
+          "showRun"
+        ]
+      },
+      "workflow_ids": [
+        "workbench"
+      ]
+    },
+    {
+      "id": "技术讨论-model",
+      "task_type": "技术讨论",
+      "capability_family": "跨模型重建",
+      "subject": "模型指纹",
+      "state": "固定",
+      "invariant": "仅确定性模型身份可以重建原运行",
+      "observable": "固定制品和制品代际共存边界",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/catalog.py",
+        "threadcache/weights.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/catalog.py",
+          "threadcache/weights.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "get_model",
+          "identity",
+          "load"
+        ]
+      },
+      "workflow_ids": [
+        "open"
+      ]
+    },
+    {
+      "id": "技术讨论-context",
+      "task_type": "技术讨论",
+      "capability_family": "上下文边界",
+      "subject": "模型上下文",
+      "state": "校验",
+      "invariant": "提示和输出配额之和不能超过模型上下文与空池容量",
+      "observable": "上下文硬限与成本模型适用区间",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/requests.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/requests.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "parse_request",
+          "append"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "技术讨论-commands",
+      "task_type": "技术讨论",
+      "capability_family": "操作并发",
+      "subject": "操作游标",
+      "state": "提交",
+      "invariant": "只有最新操作游标可写入原子记录",
+      "observable": "幂等键和逻辑游标的可接受冲突",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "threadcache/service.py",
+        "threadcache/store.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/service.py",
+          "threadcache/store.py"
+        ],
+        "functions": [
+          "change",
+          "transaction"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "技术讨论-prefix",
+      "task_type": "技术讨论",
+      "capability_family": "因果同一性",
+      "subject": "因果前缀",
+      "state": "预填",
+      "invariant": "模型和祖先提示均相同才连续命中",
+      "observable": "长祖先索引和片段标识的身份规则",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/prefix.py",
+        "threadcache/prefill.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/prefix.py",
+          "threadcache/prefill.py"
+        ],
+        "functions": [
+          "hits",
+          "fill"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "技术讨论-reuse",
+      "task_type": "技术讨论",
+      "capability_family": "预填工作量",
+      "subject": "预填充预算",
+      "state": "接纳",
+      "invariant": "命中页减少本步未计算词元",
+      "observable": "预填切块与整段预算的可行性",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "probe",
+          "_admit_waiting"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "技术讨论-attention",
+      "task_type": "技术讨论",
+      "capability_family": "数值推理",
+      "subject": "注意力上下文",
+      "state": "已预填",
+      "invariant": "每个新位置读取之前全部因果键值",
+      "observable": "增量 KV 保存的误差与恢复边界",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/kernel.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/kernel.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "token_cell",
+          "context"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "技术讨论-sampling",
+      "task_type": "技术讨论",
+      "capability_family": "随机轨迹",
+      "subject": "抽样位置",
+      "state": "解码",
+      "invariant": "请求种子与抽样位置独立于活动请求轮转",
+      "observable": "按请求随机和批次随机的重现成本",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/sampler.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/sampler.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "choose",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "技术讨论-stop",
+      "task_type": "技术讨论",
+      "capability_family": "停止契约",
+      "subject": "结束符",
+      "state": "终止",
+      "invariant": "结束符进入轨迹而不进入可见文本",
+      "observable": "编码约束下提前结束的可承诺流",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "decode_one",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "技术讨论-limit",
+      "task_type": "技术讨论",
+      "capability_family": "尾页语义",
+      "subject": "输出配额",
+      "state": "终止",
+      "invariant": "最终词元可见并终止且无需加入后续上下文",
+      "observable": "输出配额的保守和预测承诺",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "decode_one",
+          "release"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "技术讨论-reserve",
+      "task_type": "技术讨论",
+      "capability_family": "容量保留",
+      "subject": "保留页",
+      "state": "活动",
+      "invariant": "实页与未落位保留的和不超过物理页数",
+      "observable": "整段与滚动页保留的进度保证",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/reservation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/reservation.py"
+        ],
+        "functions": [
+          "admit",
+          "consume"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "技术讨论-owner",
+      "task_type": "技术讨论",
+      "capability_family": "共享生命周期",
+      "subject": "持有关系",
+      "state": "共享",
+      "invariant": "撤销只移除目标的持有关系",
+      "observable": "共享引用和热冷拆分对容量的影响",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "release",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "技术讨论-terminal",
+      "task_type": "技术讨论",
+      "capability_family": "终止稳定性",
+      "subject": "终止记录",
+      "state": "撤销",
+      "invariant": "终止后不可重复撤销并保留输出",
+      "observable": "异步暂停和即时撤销的责任归属",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/engine.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/engine.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "cancel",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "技术讨论-deadline",
+      "task_type": "技术讨论",
+      "capability_family": "截止边界",
+      "subject": "排队截止",
+      "state": "到期",
+      "invariant": "本步到期先于接纳",
+      "observable": "期限驱动接纳的饥饿界限",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "threadcache/lifecycle.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/lifecycle.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "expire",
+          "advance"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "技术讨论-fifo",
+      "task_type": "技术讨论",
+      "capability_family": "排队语义",
+      "subject": "等待队列",
+      "state": "受阻",
+      "invariant": "热队尾不可越过无法接纳的队首",
+      "observable": "队首空转和有限越队的承诺",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/engine.py"
+        ],
+        "functions": [
+          "_admit_waiting",
+          "submit"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "技术讨论-round-order",
+      "task_type": "技术讨论",
+      "capability_family": "连续解码顺序",
+      "subject": "活动名额",
+      "state": "运行",
+      "invariant": "已在活动队列的每轮至多解码一次",
+      "observable": "负载比例对活动公平的影响",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "advance",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "技术讨论-eviction",
+      "task_type": "技术讨论",
+      "capability_family": "回收资格",
+      "subject": "可回收页",
+      "state": "逐出",
+      "invariant": "仅空闲且未命中的页参与逐出",
+      "observable": "不同淘汰策略的共享命中区间",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/pool.py",
+        "threadcache/prefix.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/pool.py",
+          "threadcache/prefix.py"
+        ],
+        "functions": [
+          "_idle",
+          "admit",
+          "remove"
+        ]
+      },
+      "workflow_ids": [
+        "evict"
+      ]
+    },
+    {
+      "id": "技术讨论-tail",
+      "task_type": "技术讨论",
+      "capability_family": "观察连续性",
+      "subject": "事件位置",
+      "state": "观察",
+      "invariant": "事件按稳定序号追加并从已读位置续读",
+      "observable": "观察页与快照代数的交接协议",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/events.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/events.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "read",
+          "events"
+        ]
+      },
+      "workflow_ids": [
+        "events"
+      ]
+    },
+    {
+      "id": "技术讨论-snapshot",
+      "task_type": "技术讨论",
+      "capability_family": "重放证据",
+      "subject": "档案状态",
+      "state": "封存",
+      "invariant": "快照和事件均基于同一运行操作序列",
+      "observable": "长期档案面向变动权重的实现边界",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "seal",
+          "export"
+        ]
+      },
+      "workflow_ids": [
+        "export"
+      ]
+    },
+    {
+      "id": "技术讨论-proof",
+      "task_type": "技术讨论",
+      "capability_family": "独立重算",
+      "subject": "档案校验",
+      "state": "重放",
+      "invariant": "整体校验正确还须在本机重算匹配",
+      "observable": "重算证明与不可用制品的保留责任",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/reconstruction.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/reconstruction.py"
+        ],
+        "functions": [
+          "verify",
+          "reconstruct"
+        ]
+      },
+      "workflow_ids": [
+        "replay"
+      ]
+    },
+    {
+      "id": "技术讨论-readview",
+      "task_type": "技术讨论",
+      "capability_family": "浏览器观察",
+      "subject": "浏览器运行",
+      "state": "切换",
+      "invariant": "运行和事件游标分别代表不同进度",
+      "observable": "多观察者下实时性与恢复建议",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/web/main.js",
+        "threadcache/web/render.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/web/main.js",
+          "threadcache/web/render.js"
+        ],
+        "functions": [
+          "nextEvents",
+          "showRun"
+        ]
+      },
+      "workflow_ids": [
+        "workbench"
+      ]
+    },
+    {
+      "id": "泛Agent需求-model",
+      "task_type": "泛Agent需求",
+      "capability_family": "跨模型重建",
+      "subject": "模型指纹",
+      "state": "固定",
+      "invariant": "仅确定性模型身份可以重建原运行",
+      "observable": "给工作站编制制品选择及复跑单",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/catalog.py",
+        "threadcache/weights.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/catalog.py",
+          "threadcache/weights.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "get_model",
+          "identity",
+          "load"
+        ]
+      },
+      "workflow_ids": [
+        "open"
+      ]
+    },
+    {
+      "id": "泛Agent需求-context",
+      "task_type": "泛Agent需求",
+      "capability_family": "上下文边界",
+      "subject": "模型上下文",
+      "state": "校验",
+      "invariant": "提示和输出配额之和不能超过模型上下文与空池容量",
+      "observable": "整理跨上下文边界的接入样例集",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/requests.py",
+        "threadcache/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/requests.py",
+          "threadcache/journal.py"
+        ],
+        "functions": [
+          "parse_request",
+          "append"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "泛Agent需求-commands",
+      "task_type": "泛Agent需求",
+      "capability_family": "操作并发",
+      "subject": "操作游标",
+      "state": "提交",
+      "invariant": "只有最新操作游标可写入原子记录",
+      "observable": "从同场编辑证据恢复操作顺序清单",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "threadcache/service.py",
+        "threadcache/store.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/service.py",
+          "threadcache/store.py"
+        ],
+        "functions": [
+          "change",
+          "transaction"
+        ]
+      },
+      "workflow_ids": [
+        "submit"
+      ]
+    },
+    {
+      "id": "泛Agent需求-prefix",
+      "task_type": "泛Agent需求",
+      "capability_family": "因果同一性",
+      "subject": "因果前缀",
+      "state": "预填",
+      "invariant": "模型和祖先提示均相同才连续命中",
+      "observable": "构造可判别的前缀共享工作负载",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "threadcache/prefix.py",
+        "threadcache/prefill.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/prefix.py",
+          "threadcache/prefill.py"
+        ],
+        "functions": [
+          "hits",
+          "fill"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "泛Agent需求-reuse",
+      "task_type": "泛Agent需求",
+      "capability_family": "预填工作量",
+      "subject": "预填充预算",
+      "state": "接纳",
+      "invariant": "命中页减少本步未计算词元",
+      "observable": "为预算内预热编排的输入和收益凭据",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "probe",
+          "_admit_waiting"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "泛Agent需求-attention",
+      "task_type": "泛Agent需求",
+      "capability_family": "数值推理",
+      "subject": "注意力上下文",
+      "state": "已预填",
+      "invariant": "每个新位置读取之前全部因果键值",
+      "observable": "为教学产出有可复算注意力身份的小样本",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/kernel.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/kernel.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "token_cell",
+          "context"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "泛Agent需求-sampling",
+      "task_type": "泛Agent需求",
+      "capability_family": "随机轨迹",
+      "subject": "抽样位置",
+      "state": "解码",
+      "invariant": "请求种子与抽样位置独立于活动请求轮转",
+      "observable": "准备抽样种子判别案例和复用条件凭据",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "threadcache/sampler.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/sampler.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "choose",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "泛Agent需求-stop",
+      "task_type": "泛Agent需求",
+      "capability_family": "停止契约",
+      "subject": "结束符",
+      "state": "终止",
+      "invariant": "结束符进入轨迹而不进入可见文本",
+      "observable": "整理有歧义结束边界的对照运行单",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "decode_one",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "泛Agent需求-limit",
+      "task_type": "泛Agent需求",
+      "capability_family": "尾页语义",
+      "subject": "输出配额",
+      "state": "终止",
+      "invariant": "最终词元可见并终止且无需加入后续上下文",
+      "observable": "生成适于手算尾词元差的演示材料",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/generate.py",
+        "threadcache/pool.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/generate.py",
+          "threadcache/pool.py"
+        ],
+        "functions": [
+          "decode_one",
+          "release"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "泛Agent需求-reserve",
+      "task_type": "泛Agent需求",
+      "capability_family": "容量保留",
+      "subject": "保留页",
+      "state": "活动",
+      "invariant": "实页与未落位保留的和不超过物理页数",
+      "observable": "双预算下构造页池进度样例",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/reservation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/reservation.py"
+        ],
+        "functions": [
+          "admit",
+          "consume"
+        ]
+      },
+      "workflow_ids": [
+        "prefill"
+      ]
+    },
+    {
+      "id": "泛Agent需求-owner",
+      "task_type": "泛Agent需求",
+      "capability_family": "共享生命周期",
+      "subject": "持有关系",
+      "state": "共享",
+      "invariant": "撤销只移除目标的持有关系",
+      "observable": "页所有权交接场景材料及消费者可核验解释",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "release",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "泛Agent需求-terminal",
+      "task_type": "泛Agent需求",
+      "capability_family": "终止稳定性",
+      "subject": "终止记录",
+      "state": "撤销",
+      "invariant": "终止后不可重复撤销并保留输出",
+      "observable": "还原可复跑的取消与提交交错操作集",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "threadcache/engine.py",
+        "threadcache/lifecycle.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/engine.py",
+          "threadcache/lifecycle.py"
+        ],
+        "functions": [
+          "cancel",
+          "finish"
+        ]
+      },
+      "workflow_ids": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "泛Agent需求-deadline",
+      "task_type": "泛Agent需求",
+      "capability_family": "截止边界",
+      "subject": "排队截止",
+      "state": "到期",
+      "invariant": "本步到期先于接纳",
+      "observable": "产生期限压力调参的工作负载包",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "threadcache/lifecycle.py",
+        "threadcache/clock.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/lifecycle.py",
+          "threadcache/clock.py"
+        ],
+        "functions": [
+          "expire",
+          "advance"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "泛Agent需求-fifo",
+      "task_type": "泛Agent需求",
+      "capability_family": "排队语义",
+      "subject": "等待队列",
+      "state": "受阻",
+      "invariant": "热队尾不可越过无法接纳的队首",
+      "observable": "给其他工作站配套冷热混合请求编排",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/engine.py"
+        ],
+        "functions": [
+          "_admit_waiting",
+          "submit"
+        ]
+      },
+      "workflow_ids": [
+        "expire"
+      ]
+    },
+    {
+      "id": "泛Agent需求-round-order",
+      "task_type": "泛Agent需求",
+      "capability_family": "连续解码顺序",
+      "subject": "活动名额",
+      "state": "运行",
+      "invariant": "已在活动队列的每轮至多解码一次",
+      "observable": "轮转反例的最小可接收材料",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "threadcache/clock.py",
+        "threadcache/generate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/clock.py",
+          "threadcache/generate.py"
+        ],
+        "functions": [
+          "advance",
+          "decode_one"
+        ]
+      },
+      "workflow_ids": [
+        "decode"
+      ]
+    },
+    {
+      "id": "泛Agent需求-eviction",
+      "task_type": "泛Agent需求",
+      "capability_family": "回收资格",
+      "subject": "可回收页",
+      "state": "逐出",
+      "invariant": "仅空闲且未命中的页参与逐出",
+      "observable": "生成回收前后能复核的热身提示清单",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "threadcache/pool.py",
+        "threadcache/pool.py",
+        "threadcache/prefix.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/pool.py",
+          "threadcache/pool.py",
+          "threadcache/prefix.py"
+        ],
+        "functions": [
+          "_idle",
+          "admit",
+          "remove"
+        ]
+      },
+      "workflow_ids": [
+        "evict"
+      ]
+    },
+    {
+      "id": "泛Agent需求-tail",
+      "task_type": "泛Agent需求",
+      "capability_family": "观察连续性",
+      "subject": "事件位置",
+      "state": "观察",
+      "invariant": "事件按稳定序号追加并从已读位置续读",
+      "observable": "为培训方准备跨游标观测材料",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/events.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/events.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "read",
+          "events"
+        ]
+      },
+      "workflow_ids": [
+        "events"
+      ]
+    },
+    {
+      "id": "泛Agent需求-snapshot",
+      "task_type": "泛Agent需求",
+      "capability_family": "重放证据",
+      "subject": "档案状态",
+      "state": "封存",
+      "invariant": "快照和事件均基于同一运行操作序列",
+      "observable": "整理指定迹象可见的最小交接档案",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/service.py"
+        ],
+        "functions": [
+          "seal",
+          "export"
+        ]
+      },
+      "workflow_ids": [
+        "export"
+      ]
+    },
+    {
+      "id": "泛Agent需求-proof",
+      "task_type": "泛Agent需求",
+      "capability_family": "独立重算",
+      "subject": "档案校验",
+      "state": "重放",
+      "invariant": "整体校验正确还须在本机重算匹配",
+      "observable": "面向复核的档案输入组合及证据索引",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "threadcache/archive.py",
+        "threadcache/reconstruction.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/archive.py",
+          "threadcache/reconstruction.py"
+        ],
+        "functions": [
+          "verify",
+          "reconstruct"
+        ]
+      },
+      "workflow_ids": [
+        "replay"
+      ]
+    },
+    {
+      "id": "泛Agent需求-readview",
+      "task_type": "泛Agent需求",
+      "capability_family": "浏览器观察",
+      "subject": "浏览器运行",
+      "state": "切换",
+      "invariant": "运行和事件游标分别代表不同进度",
+      "observable": "异步界面操作的一致性训练素材",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "threadcache/web/main.js",
+        "threadcache/web/render.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "threadcache/web/main.js",
+          "threadcache/web/render.js"
+        ],
+        "functions": [
+          "nextEvents",
+          "showRun"
+        ]
+      },
+      "workflow_ids": [
+        "workbench"
+      ]
+    }
+  ]
+}

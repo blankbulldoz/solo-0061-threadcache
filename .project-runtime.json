@@ -1,0 +1,59 @@
+{
+  "language": "Python + HTML/CSS/JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "build_command": "python3 -m compileall -q threadcache examples",
+  "run_command": "python3 -m threadcache --port 8761",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "open",
+      "command": "python3 -m examples.walkthrough open"
+    },
+    {
+      "workflow_id": "submit",
+      "command": "python3 -m examples.walkthrough submit"
+    },
+    {
+      "workflow_id": "prefill",
+      "command": "python3 -m examples.walkthrough prefill"
+    },
+    {
+      "workflow_id": "decode",
+      "command": "python3 -m examples.walkthrough decode"
+    },
+    {
+      "workflow_id": "cancel",
+      "command": "python3 -m examples.walkthrough cancel"
+    },
+    {
+      "workflow_id": "expire",
+      "command": "python3 -m examples.walkthrough expire"
+    },
+    {
+      "workflow_id": "evict",
+      "command": "python3 -m examples.walkthrough evict"
+    },
+    {
+      "workflow_id": "events",
+      "command": "python3 -m examples.walkthrough events"
+    },
+    {
+      "workflow_id": "export",
+      "command": "python3 -m examples.walkthrough export"
+    },
+    {
+      "workflow_id": "replay",
+      "command": "python3 -m examples.walkthrough replay"
+    },
+    {
+      "workflow_id": "workbench",
+      "command": "python3 -m examples.walkthrough workbench"
+    }
+  ]
+}

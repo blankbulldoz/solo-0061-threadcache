@@ -11,7 +11,8 @@ def finish(engine, sequence, status, reason):
     sequence.ended = engine.tick
     sequence.reason = reason
     engine.timeline.add(engine.tick, status, request=owner, reason=reason,
-                        freed=freed, returned=returned, output=list(sequence.output))
+                        freed=freed, returned=returned, output=list(sequence.output),
+                        prompt_progress=sequence.prefilled, prefilled=sequence.prefill)
 
 
 def expire(engine):

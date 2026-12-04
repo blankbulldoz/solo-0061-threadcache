@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from threadcache.codec import digest
-from threadcache.demo import SETTINGS, step, submit
+from threadcache.demo import MIXED_SETTINGS, SETTINGS, step, submit
 
 from .client import running
 
@@ -60,6 +60,104 @@ def decode_run(client):
     last = [event for event in client.events(run)['events'] if event['kind'] == 'decode' and event['request'] == 'eos-path'][-1]
     assert last['token'] == 0 and last['piece'] == '' and run['pool']['reserved'] == 0
     return '有种子解码产生雨、纸与结束符，配额路径保留最后的可见词元'
+
+
+def long_prompt(client):
+    """A prompt larger than one step's budget is accepted and filled in pieces."""
+    run = client.create({**SETTINGS, 'pages': 8, 'lanes': 1})
+    run = client.change(run, submit('cold-head', [5, 6, 7, 8, 9, 10, 11, 12], limit=2))
+    assert run['settings']['token_budget'] < 8 and by_name(run)['cold-head']['prompt_progress'] == 0
+    run = client.change(run, step())
+    request = by_name(run)['cold-head']
+    assert request['status'] == 'prefilling' and request['prompt_progress'] == 5
+    assert run['pool']['reserved'] == 2 and run['pool']['chains']['cold-head'] == [1, 2, 3]
+    run = client.change(run, step(2))
+    request = by_name(run)['cold-head']
+    assert request['status'] == 'active' and request['ready'] == 2 and request['prefill'] == 8
+    pieces = [event for event in client.events(run)['events'] if event['kind'] == 'prefill']
+    assert [event['computed'] for event in pieces] == [5, 3]
+    assert [event['complete'] for event in pieces] == [False, True]
+    assert run['pool']['reserved'] == 0
+    return '跨步预填在第二段补完后才进入生成，事件保留每步实际计算量'
+
+
+MIXED_REQUESTS = (
+    ('decode-host', [1, 2, 3, 4], 4, 30, 0.70, 12),
+    ('cold-head', [5, 6, 7, 8, 9, 10, 11, 12, 13], 3, 30, 0, 0),
+    ('short-reuse', [1, 2, 3, 4, 5, 6], 2, 20, 0, 0),
+    ('deadline-tail', [14, 15], 2, 3, 0, 0),
+    ('half-cancel', [9, 10, 11, 12, 13, 14, 15], 2, 30, 0, 0),
+)
+
+
+def opened(client, name):
+    run = client.create(MIXED_SETTINGS, name)
+    for request, prompt, limit, patience, temperature, seed in MIXED_REQUESTS:
+        run = client.change(run, submit(request, prompt, limit=limit, patience=patience,
+                                        temperature=temperature, seed=seed))
+    return run
+
+
+def mixed(client):
+    run = opened(client, 'mixed-steps')
+    requests = by_name(run)
+    assert all(request['status'] == 'queued' for request in requests.values())
+    run = client.change(run, step())
+    requests = by_name(run)
+    assert requests['decode-host']['status'] == 'active'
+    assert requests['cold-head']['status'] == 'prefilling' and requests['cold-head']['prompt_progress'] == 1
+    assert requests['short-reuse']['status'] == 'queued' and requests['deadline-tail']['status'] == 'queued'
+    run = client.change(run, step(4))
+    requests = by_name(run)
+    ticks = [event for event in client.events(run)['events'] if event['kind'] == 'tick']
+    assert [event['decoded'] for event in ticks[:5]] == [0, 1, 1, 2, 2]
+    assert [event['prefill'] for event in ticks[:5]] == [5, 4, 4, 0, 2]
+    assert requests['cold-head']['status'] == 'active' and requests['cold-head']['output'] == [11, 3]
+    assert requests['short-reuse']['reused'] == 4 and requests['short-reuse']['admitted'] == 5
+    assert requests['deadline-tail']['status'] == 'expired' and requests['half-cancel']['status'] == 'queued'
+    run = client.change(run, step())
+    request = by_name(run)['half-cancel']
+    assert request['status'] == 'prefilling' and request['prompt_progress'] == 3
+    done = client.change(run, {'kind': 'cancel', 'id': 'half-cancel'})
+    request = by_name(done)['half-cancel']
+    assert request['status'] == 'cancelled' and request['prompt_progress'] == 3 and request['output'] == []
+    assert done['pool']['reserved'] == 0 and 'half-cancel' not in done['pool']['chains']
+    return '解码与跨步预填混跑，暖预填复用整页，半成品撤销即归还保留页'
+
+
+def restart(client):
+    with TemporaryDirectory(prefix='threadcache-mixed-') as path:
+        database = Path(path) / 'restart.sqlite3'
+        with running(database) as first:
+            run = opened(first, 'mixed')
+            midway = first.change(run, step(2))
+            archive = first.archive(midway)
+            assert by_name(midway)['cold-head']['status'] == 'prefilling'
+            assert by_name(midway)['cold-head']['prompt_progress'] == 5
+            assert midway['pool']['reserved'] == 4 and midway['tick'] == 2
+        with running(database) as second:
+            resumed = second.change(second.ask('/api/runs/mixed'), step(8))
+            assert by_name(resumed)['cold-head']['status'] == 'completed'
+            assert by_name(resumed)['cold-head']['output'] == [11, 3, 2]
+            assert second.archive(resumed)['evidence'] != archive['evidence']
+        with running() as fresh:
+            replay = fresh.ask('/api/replay', archive)
+            assert replay['verified'] and replay['snapshot']['tick'] == 2
+            assert replay['snapshot']['requests'] == midway['requests']
+    solo = client.create({**MIXED_SETTINGS, 'token_budget': 48, 'lanes': 1}, name='cold-solo')
+    solo = client.change(solo, submit('cold-head', [5, 6, 7, 8, 9, 10, 11, 12, 13], limit=3))
+    solo = client.change(solo, step(8))
+    assert by_name(solo)['cold-head']['output'] == [11, 3, 2]
+    sampled = client.create({**MIXED_SETTINGS, 'token_budget': 48, 'lanes': 1}, name='sample-solo')
+    sampled = client.change(sampled, submit('decode-host', [1, 2, 3, 4], limit=4, temperature=0.70, seed=12))
+    sampled = client.change(sampled, step(8))
+    mixed_run = opened(client, 'mixed-check')
+    mixed_run = client.change(mixed_run, step(8))
+    mixed_run = client.change(mixed_run, step(2))
+    assert by_name(mixed_run)['cold-head']['output'] == [11, 3, 2]
+    assert by_name(mixed_run)['decode-host']['output'] == by_name(sampled)['decode-host']['output']
+    assert by_name(mixed_run)['half-cancel']['reason'] == 'limit'
+    return '中间预填后重开原库继续，冷提示与种子解码均与单请求直接推理一致'
 
 
 def cancel(client):
@@ -150,7 +248,8 @@ def workbench(client):
 
 
 WALKS = {'open': open_run, 'submit': submit_run, 'prefill': prefill, 'decode': decode_run,
-         'cancel': cancel, 'expire': expire, 'evict': evict, 'events': events, 'export': export,
+         'long-prompt': long_prompt, 'mixed': mixed, 'restart': restart, 'cancel': cancel,
+         'expire': expire, 'evict': evict, 'events': events, 'export': export,
          'replay': replay, 'workbench': workbench}
 
 

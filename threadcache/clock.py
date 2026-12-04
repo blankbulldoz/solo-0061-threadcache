@@ -3,45 +3,86 @@ from .lifecycle import expire
 from .prefill import fill
 
 
+def _decode_active(engine, budget):
+    """Give each decode-ready active request one draw, rotating them in order."""
+    used = 0
+    decoded = 0
+    for owner in tuple(engine.active):
+        if used == budget:
+            break
+        sequence = engine.active[owner]
+        if sequence.status != 'active':
+            # Still prefilling: it holds its lane but produces no token yet.
+            continue
+        decode_one(engine, sequence)
+        used += 1
+        decoded += 1
+        if owner in engine.active:
+            engine.active.move_to_end(owner)
+    return used, decoded
+
+
+def _continue_prefill(engine, remaining):
+    """Split leftovers fairly among admitted prompts that are still short."""
+    pending = [owner for owner in engine.active
+               if engine.active[owner].status == 'prefilling']
+    computed = 0
+    left = remaining
+    for index, owner in enumerate(pending):
+        if left == 0:
+            break
+        share = left // (len(pending) - index) + (1 if left % (len(pending) - index) else 0)
+        sequence = engine.active[owner]
+        got, _ = fill(engine, sequence, share)
+        computed += got
+        left -= got
+    return computed
+
+
 def _admit_waiting(engine, remaining):
+    """Strict FIFO: a blocked head stops every request behind it."""
     admitted = 0
-    cost = 0
-    for owner, sequence in tuple(engine.waiting.items()):
+    computed = 0
+    while engine.waiting:
+        owner, sequence = next(iter(engine.waiting.items()))
         hits, needed = engine.pool.probe(engine.model.signature, sequence)
         work = len(sequence.request.prompt) - len(hits) * engine.pool.width
-        if len(engine.active) == engine.settings.lanes:
+        available = remaining - computed
+        if len(engine.active) >= engine.settings.lanes:
             reason = 'lanes'
-        elif work > remaining - cost:
+        elif work > 0 and available == 0:
             reason = 'token_budget'
         else:
             evicted = engine.pool.admit(owner, hits, needed, engine.tick)
-            if evicted is not None:
+            if evicted is None:
+                reason = 'page_budget'
+            else:
                 if evicted:
                     engine.timeline.add(engine.tick, 'evict', request=owner, pages=evicted)
-                fill(engine, sequence, hits)
+                sequence.reused = len(hits) * engine.pool.width
+                sequence.hit_pages = tuple(hits)
+                sequence.prefilled = sequence.reused
+                sequence.admitted = engine.tick
+                got, _ = fill(engine, sequence, min(work, available))
                 engine.active[owner] = sequence
                 del engine.waiting[owner]
                 admitted += 1
-                cost += work
+                computed += got
                 continue
-            reason = 'page_budget'
         engine.timeline.add(engine.tick, 'blocked', request=owner, reason=reason,
                             prefill_cost=work, pages_needed=needed)
         break
-    return admitted, cost
+    return admitted, computed
 
 
 def advance(engine):
     engine.tick += 1
     expire(engine)
     budget = engine.settings.token_budget
-    ready = tuple(engine.active)[:budget]
-    for owner in ready:
-        sequence = engine.active[owner]
-        decode_one(engine, sequence)
-        if owner in engine.active:
-            engine.active.move_to_end(owner)
-    admitted, prefill = _admit_waiting(engine, budget - len(ready))
-    engine.timeline.add(engine.tick, 'tick', decoded=len(ready), prefill=prefill, admitted=admitted,
-                        remaining=budget - len(ready) - prefill,
+    used, decoded = _decode_active(engine, budget)
+    prefill = _continue_prefill(engine, budget - used)
+    admitted, admitted_work = _admit_waiting(engine, budget - used - prefill)
+    prefill += admitted_work
+    engine.timeline.add(engine.tick, 'tick', decoded=decoded, prefill=prefill, admitted=admitted,
+                        remaining=budget - used - prefill,
                         materialized=len(engine.pool.pages), reserved=engine.pool.reservations.size())

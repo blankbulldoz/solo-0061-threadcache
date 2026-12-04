@@ -10,7 +10,7 @@ main { max-width: 1440px; margin: 0 auto; padding: 1.65rem 2rem 3rem; }
 .panel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; padding: .75rem; }
 .clock { color: var(--mint); font-family: ui-monospace, monospace; font-size: .83rem; }
-.counts { display: grid; grid-template-columns: repeat(5, 1fr); border-block: 1px solid var(--line); }
+.counts { display: grid; grid-template-columns: repeat(6, 1fr); border-block: 1px solid var(--line); }
 .counts div { padding: .66rem .75rem; border-right: 1px solid var(--line); }
 .counts div:last-child { border-right: 0; }
 .counts dt { color: var(--muted); font-size: .73rem; }

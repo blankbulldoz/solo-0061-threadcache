@@ -33,8 +33,11 @@ class Client:
                 return json.loads(content)
             return content.decode('utf-8')
 
-    def demo(self, name='trace', mode='start'):
-        return self.ask('/api/demo', {'id': name, 'mode': mode}, 201)
+    def demo(self, name='trace', mode='start', settings=None):
+        payload = {'id': name, 'mode': mode}
+        if settings is not None:
+            payload['settings'] = settings
+        return self.ask('/api/demo', payload, 201)
 
     def create(self, settings, name='custom', expected=201):
         return self.ask('/api/runs', {'id': name, 'settings': settings}, expected)

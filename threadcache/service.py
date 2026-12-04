@@ -15,11 +15,14 @@ class Service:
 
     def create(self, raw, *, demo_mode=False):
         if demo_mode:
-            object_fields(raw, ('id', 'mode'))
-            if raw['mode'] not in ('start', 'played'):
-                raise Problem('demo_mode', '演示模式须为起点或完整轨迹')
-            settings = demo.SETTINGS
-            commands = demo.scenario(played=raw['mode'] == 'played')
+            object_fields(raw, ('id', 'mode'), ('settings',))
+            if raw['mode'] not in ('start', 'played', 'mixed'):
+                raise Problem('demo_mode', '演示模式须为起点、完整轨迹或混合预填')
+            preset = demo.MIXED_SETTINGS if raw['mode'] == 'mixed' else demo.SETTINGS
+            settings = raw.get('settings', preset)
+            played = raw['mode'] != 'start'
+            commands = (demo.mixed_scenario(played=played) if raw['mode'] == 'mixed'
+                        else demo.scenario(played=played))
         else:
             object_fields(raw, ('id', 'settings'))
             settings, commands = raw['settings'], []

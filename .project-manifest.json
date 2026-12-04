@@ -189,6 +189,71 @@
       "verification": "python3 -m examples.walkthrough decode"
     },
     {
+      "id": "long-prompt",
+      "name": "跨步完成超预算提示的预填",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "input",
+        "model",
+        "pages",
+        "clock",
+        "events",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "提示按步分段计算且进度可见"
+      ],
+      "success": "分段补完后进入生成，实际预填与保留页逐段可核",
+      "failure": "超过模型上下文或空池容量仍在提交时拒绝",
+      "verification": "python3 -m examples.walkthrough long-prompt"
+    },
+    {
+      "id": "mixed",
+      "name": "解码、跨步预填与等待者混跑",
+      "entry": "POST /api/demo",
+      "module_ids": [
+        "wire",
+        "bench",
+        "input",
+        "model",
+        "sampling",
+        "pages",
+        "clock",
+        "events",
+        "journal"
+      ],
+      "steps": [
+        "POST /api/demo",
+        "既有解码与队首预填共享预算，暖等待者随后插入"
+      ],
+      "success": "暖请求命中整页后按 FIFO 插入，过期与撤销及时释放",
+      "failure": "队首受阻时后方越过或半成品继续占页",
+      "verification": "python3 -m examples.walkthrough mixed"
+    },
+    {
+      "id": "restart",
+      "name": "预填中途重启并对照单请求推理",
+      "entry": "POST /api/runs/{id}/commands",
+      "module_ids": [
+        "wire",
+        "model",
+        "pages",
+        "clock",
+        "events",
+        "journal",
+        "archive"
+      ],
+      "steps": [
+        "POST /api/runs/{id}/commands",
+        "重开原库从操作重建并继续未完成的预填"
+      ],
+      "success": "重开后最终词元与单请求直接推理一致",
+      "failure": "中间状态未持久化或重算轨迹与档案摘要不符",
+      "verification": "python3 -m examples.walkthrough restart"
+    },
+    {
       "id": "cancel",
       "name": "撤销并释放请求所持资源",
       "entry": "POST /api/runs/{id}/commands",

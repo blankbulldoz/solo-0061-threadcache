@@ -28,6 +28,18 @@
       "command": "python3 -m examples.walkthrough decode"
     },
     {
+      "workflow_id": "long-prompt",
+      "command": "python3 -m examples.walkthrough long-prompt"
+    },
+    {
+      "workflow_id": "mixed",
+      "command": "python3 -m examples.walkthrough mixed"
+    },
+    {
+      "workflow_id": "restart",
+      "command": "python3 -m examples.walkthrough restart"
+    },
+    {
       "workflow_id": "cancel",
       "command": "python3 -m examples.walkthrough cancel"
     },

@@ -1,10 +1,11 @@
 export const byId = (id) => document.getElementById(id);
-const status = { queued: '排队', active: '生成中', completed: '完成', cancelled: '已撤销', expired: '过期' };
+const status = { queued: '排队', prefilling: '预填中', active: '生成中', completed: '完成', cancelled: '已撤销', expired: '过期' };
 const reasons = { eos: '结束符', limit: '输出配额', operator: '人工撤销', queue_deadline: '排队期限',
   lanes: '活动名额不足', token_budget: '本步配额不足', page_budget: '可用页不足' };
 const kinds = { opened: '绑定模型', queued: '请求入队', prefill: '预填充', decode: '解码', evict: '页回收',
   blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期' };
 const pageKinds = { private: '私有', shared: '可共享', idle: '空闲' };
+const countable = ['queued', 'prefilling', 'active', 'completed', 'cancelled', 'expired'];
 
 function node(tag, text, className = '') {
   const element = document.createElement(tag);
@@ -40,10 +41,13 @@ function requestRow(request, cancel) {
   const state = node('td');
   state.append(node('span', status[request.status], `badge ${request.status}`));
   const prompt = node('td', request.prompt.join(' · '), 'mono');
+  if (request.status === 'prefilling') {
+    prompt.append(node('span', ` · ${request.prompt_progress}/${request.prompt.length}`, 'detail'));
+  }
   const output = node('td', request.text || '—', 'detail');
   output.title = request.output.join(' · ');
   const action = node('td');
-  if (request.status === 'queued' || request.status === 'active') {
+  if (request.status === 'queued' || request.status === 'prefilling' || request.status === 'active') {
     const button = node('button', '撤销');
     button.type = 'button';
     button.setAttribute('aria-label', `撤销 ${request.id}`);
@@ -85,9 +89,9 @@ export function showRun(run, cancel) {
     ? `${run.model.label} · 每步 ${run.settings.token_budget} 词元计算 · 操作游标 ${run.revision}`
     : '载入演示或创建一轮推理。';
   byId('tick').textContent = `步时钟 · ${run?.tick ?? '—'}`;
-  const counts = Object.entries(status).map(([key, label]) => {
+  const counts = countable.map((key) => {
     const element = node('div');
-    element.append(node('dt', label), node('dd', run?.counts[key] ?? '—'));
+    element.append(node('dt', status[key]), node('dd', run?.counts[key] ?? '—'));
     return element;
   });
   byId('counts').replaceChildren(...counts);
@@ -100,7 +104,7 @@ function eventDetails(event) {
   switch (event.kind) {
     case 'opened': return `权重指纹 ${event.signature.slice(0, 12)}`;
     case 'queued': return `排队截止于第 ${event.deadline} 步`;
-    case 'prefill': return `计算 ${event.computed} · 复用 ${event.reused} · 物理页 ${event.chain.map((id) => `#${id}`).join(' ')}`;
+    case 'prefill': return `计算 ${event.computed} · 复用 ${event.reused} · ${event.progress}/${event.prompt_length}${event.complete ? ' 完成' : ' 续步'} · 物理页 ${event.chain.map((id) => `#${id}`).join(' ')}`;
     case 'decode': return `${event.piece || '结束符'} [${event.token}] · 概率 ${event.probability.toFixed(4)}`;
     case 'evict': return event.pages.map((id) => `#${id}`).join(' ');
     case 'blocked': return `${reasons[event.reason]} · 需要 ${event.pages_needed} 页 / ${event.prefill_cost} 词元`;

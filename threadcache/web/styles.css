@@ -36,6 +36,7 @@ td.detail { min-width: 11rem; white-space: normal; overflow-wrap: anywhere; }
 td.empty { color: var(--muted); padding: 1.25rem .9rem; }
 .badge { padding: .2rem .45rem; border-radius: 4px; background: #282e3e; }
 .badge.active { color: var(--mint); background: #233d36; }
+.badge.prefilling { color: var(--warm); background: #3f3129; }
 .badge.completed { color: var(--blue); background: #28334b; }
 .badge.cancelled, .badge.expired { color: var(--warm); background: #3f3129; }
 .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }

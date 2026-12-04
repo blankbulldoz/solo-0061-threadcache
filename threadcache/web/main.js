@@ -16,7 +16,7 @@ function message(text, error = false) {
 
 function controls() {
   for (const id of ['step', 'multi-step', 'export', 'more']) byId(id).disabled = busy || !run;
-  for (const id of ['demo-start', 'demo-played', 'runs', 'import']) byId(id).disabled = busy;
+  for (const id of ['demo-start', 'demo-played', 'demo-mixed', 'runs', 'import']) byId(id).disabled = busy;
   byId('create-form').querySelector('button').disabled = busy;
   byId('submit-form').querySelector('button').disabled = busy || !run;
   for (const button of byId('request-rows').querySelectorAll('button')) button.disabled = busy;
@@ -84,7 +84,7 @@ async function create(mode, values) {
   message('已建立推理运行');
 }
 
-for (const [id, mode] of [['demo-start', 'start'], ['demo-played', 'played']]) {
+for (const [id, mode] of [['demo-start', 'start'], ['demo-played', 'played'], ['demo-mixed', 'mixed']]) {
   byId(id).addEventListener('click', () => action(() => {
     const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     return create(mode, { id: `demo-${suffix}`, mode });

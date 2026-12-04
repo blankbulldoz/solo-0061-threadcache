@@ -26,6 +26,18 @@
       </div>
       <dl id="counts" class="counts"></dl>
       <div class="table-scroll"><table><thead><tr><th>请求</th><th>状态</th><th>提示</th><th>已生成</th><th>终止原因</th><th></th></tr></thead><tbody id="request-rows"></tbody></table></div>
+      <details class="form-drawer" id="fork-form">
+        <summary>分叉续写</summary>
+        <p class="legend" id="fork-caption">在生成中的请求上点击「分叉」，从当前已生成词元处继续。</p>
+        <form class="field-grid" onsubmit="return false">
+          <label>父请求<input name="parent" readonly required></label>
+          <label>分支编号<input name="id" required pattern="[a-z0-9][a-z0-9_\-]{0,31}" placeholder="line-a-fork"></label>
+          <label>新增输出配额<input name="limit" type="number" min="1" max="47" value="2" required></label>
+          <label>采样温度<input name="temperature" type="number" min="0" max="2" step="any" value="0.8" required></label>
+          <label>随机种子<input name="seed" type="number" min="0" max="4294967295" value="0" required></label>
+          <button class="primary" type="submit">生成分支</button>
+        </form>
+      </details>
       <details class="form-drawer" id="submit-drawer">
         <summary>提交推理请求</summary>
         <form id="submit-form" class="field-grid">

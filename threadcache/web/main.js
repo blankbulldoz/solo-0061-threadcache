@@ -63,7 +63,8 @@ async function display(snapshot, reset) {
     events = [];
     showEvents(events, false);
   }
-  showRun(run, (id) => action(() => change({ kind: 'cancel', id })));
+  showRun(run, (id) => action(() => change({ kind: 'cancel', id })),
+    (request) => action(() => openFork(request)));
   if (run) await nextEvents();
 }
 
@@ -75,6 +76,16 @@ async function chooseRun(id) {
 async function change(command) {
   const snapshot = await api(path('/commands'), { revision: run.revision, command });
   await display(snapshot, false);
+}
+
+function openFork(request) {
+  const form = byId('fork-form');
+  form.elements.parent.value = request.id;
+  form.elements.id.value = `${request.id}-fork`;
+  byId('fork-caption').textContent =
+    `从 ${request.id} 当前已生成的 ${request.output.length} 个词元处分叉（前缀共 ${request.prompt.length} 词元）`;
+  form.open = true;
+  form.elements.id.focus();
 }
 
 async function create(mode, values) {
@@ -116,6 +127,20 @@ byId('submit-form').addEventListener('submit', (event) => {
 byId('export').addEventListener('click', () => action(async () => {
   download(run.id, await api(path('/archive')));
 }));
+byId('fork-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  action(async () => {
+    await change({
+      kind: 'fork', parent: data.get('parent'),
+      branch: {
+        id: data.get('id'), limit: Number(data.get('limit')),
+        temperature: Number(data.get('temperature')), seed: Number(data.get('seed')),
+      },
+    });
+    event.target.open = false;
+  });
+});
 byId('import').addEventListener('click', () => byId('archive-file').click());
 byId('archive-file').addEventListener('change', (event) => {
   const file = event.target.files[0];

@@ -5,6 +5,7 @@ from .clock import advance
 from .commands import normalize
 from .events import Timeline
 from .faults import Problem
+from . import fork as fork_domain
 from .lifecycle import finish
 from .pool import Pool
 from .requests import Request, Sequence, TERMINAL, counts
@@ -30,6 +31,10 @@ class Engine:
             self.submit(Request(**{**fields, 'prompt': tuple(fields['prompt'])}))
         elif kind == 'cancel':
             self.cancel(command['id'])
+        elif kind == 'fork':
+            fields = command['request']
+            branch = Request(**{**fields, 'prompt': tuple(fields['prompt'])})
+            fork_domain.fork(self, command['parent'], branch)
         else:
             for _ in range(command['steps']):
                 advance(self)

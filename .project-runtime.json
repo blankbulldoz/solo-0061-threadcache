@@ -32,6 +32,14 @@
       "command": "python3 -m examples.walkthrough cancel"
     },
     {
+      "workflow_id": "fork-full",
+      "command": "python3 -m examples.forking full"
+    },
+    {
+      "workflow_id": "fork-half",
+      "command": "python3 -m examples.forking half"
+    },
+    {
       "workflow_id": "expire",
       "command": "python3 -m examples.walkthrough expire"
     },

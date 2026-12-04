@@ -65,7 +65,8 @@
         "threadcache/clock.py",
         "threadcache/prefill.py",
         "threadcache/generate.py",
-        "threadcache/lifecycle.py"
+        "threadcache/lifecycle.py",
+        "threadcache/fork.py"
       ]
     },
     {
@@ -206,6 +207,46 @@
       "success": "保留生成文本且释放相应持有",
       "failure": "已终止请求的重复取消被拒绝",
       "verification": "python3 -m examples.walkthrough cancel"
+    },
+    {
+      "id": "fork-full",
+      "name": "整页边界分叉并共享整页",
+      "entry": "POST /api/runs/{id}/commands (kind=fork)",
+      "module_ids": [
+        "clock",
+        "pages",
+        "journal",
+        "archive",
+        "wire"
+      ],
+      "steps": [
+        "父请求生成到整页边界后发起两个不同种子的分叉",
+        "整页物理共享、超容量分叉被拒且无副作用、取消一支后其余继续",
+        "分支输出与相同前缀独立续写对照，档案重放重建同一页池"
+      ],
+      "success": "两个分支从同一已生成词元位置按各自种子续写并共享整页",
+      "failure": "页容量不足时拒绝分叉，父请求仍按原顺序生成且状态不变",
+      "verification": "python3 -m examples.forking full"
+    },
+    {
+      "id": "fork-half",
+      "name": "半页处分叉并私有重建半页",
+      "entry": "POST /api/runs/{id}/commands (kind=fork)",
+      "module_ids": [
+        "clock",
+        "pages",
+        "journal",
+        "archive",
+        "wire"
+      ],
+      "steps": [
+        "父请求生成到半页位置后发起两个分叉",
+        "完整页共享、末尾半页各分支私有，取消一支后保留分支继续",
+        "保留分支输出与独立续写一致，档案重放结果可核对"
+      ],
+      "success": "整页共享、半页私有，分支以指定种子和新增配额续写",
+      "failure": "超容量分叉无副作用，父请求生成顺序保持不变",
+      "verification": "python3 -m examples.forking half"
     },
     {
       "id": "expire",

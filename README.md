@@ -31,10 +31,21 @@ SQLite 文件默认为 `.threadcache-data/runs.sqlite3`，可用 `--database /pa
 
 所有 POST 使用 `application/json`。其他操作命令包括 `{"kind":"advance","steps":1}` 和 `{"kind":"cancel","id":"line-a"}`。一次可推进 1 至 8 步。每次成功写操作返回新的 `revision`；并发冲突为 HTTP 409，刷新状态后可重新执行。界面会将操作和事件游标分开显示。
 
+## 分叉续写
+
+对一个仍在生成、且已有可见词元的活动请求，可以从它“当前”已生成的位置分叉出分支。分支不经过排队，在分叉当步直接进入活动集，并以各自的种子和新增配额继续采样：
+
+```json
+{"kind":"fork","parent":"line-a","branch":{"id":"line-a-2","limit":3,"temperature":0.7,"seed":91}}
+```
+
+分支前缀固定为父请求当前的提示加全部已生成词元；同一父请求稍后再次分叉时，以那时新的生成位置为准。父请求此前写满的整页在分叉当步提升为可共享前缀并被各分支按同一物理页引用，末尾不足一页的半页仍由各分支私有重建。若页池无法同时容纳该分支的最坏页数，分叉返回 409 并回滚整页提升，父请求与页池保持原样、随后仍按原顺序生成。取消某个分支只释放它自己的私有页和保留，仍有持有者的共享页继续保留。规范化后的操作会在档案里携带完整词元前缀，因此导出后可重放同一组分叉。
+
 ## 运行走查
 
 ```bash
 python3 -m examples.walkthrough all
+python3 -m examples.forking all
 ```
 
-命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay` 或 `workbench`，例如 `python3 -m examples.walkthrough prefill`。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。
+命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay` 或 `workbench`，例如 `python3 -m examples.walkthrough prefill`。分叉例子可分别运行 `python3 -m examples.forking full`（整页边界分叉）和 `python3 -m examples.forking half`（半页处分叉）。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。

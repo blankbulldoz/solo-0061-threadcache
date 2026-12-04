@@ -3,7 +3,7 @@ const status = { queued: '排队', active: '生成中', completed: '完成', can
 const reasons = { eos: '结束符', limit: '输出配额', operator: '人工撤销', queue_deadline: '排队期限',
   lanes: '活动名额不足', token_budget: '本步配额不足', page_budget: '可用页不足' };
 const kinds = { opened: '绑定模型', queued: '请求入队', prefill: '预填充', decode: '解码', evict: '页回收',
-  blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期' };
+  blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期', fork: '分叉' };
 const pageKinds = { private: '私有', shared: '可共享', idle: '空闲' };
 
 function node(tag, text, className = '') {
@@ -35,20 +35,28 @@ export function showCatalog(catalog) {
     .map((token) => `${token.id} ${token.piece}`).join('　');
 }
 
-function requestRow(request, cancel) {
+function requestRow(request, cancel, fork) {
   const row = node('tr');
   const state = node('td');
   state.append(node('span', status[request.status], `badge ${request.status}`));
+  if (request.parent) state.append(node('span', `← ${request.parent}@${request.forked_at}`, 'lineage'));
   const prompt = node('td', request.prompt.join(' · '), 'mono');
   const output = node('td', request.text || '—', 'detail');
   output.title = request.output.join(' · ');
   const action = node('td');
   if (request.status === 'queued' || request.status === 'active') {
-    const button = node('button', '撤销');
-    button.type = 'button';
-    button.setAttribute('aria-label', `撤销 ${request.id}`);
-    button.addEventListener('click', () => cancel(request.id));
-    action.append(button);
+    const cancelButton = node('button', '撤销');
+    cancelButton.type = 'button';
+    cancelButton.setAttribute('aria-label', `撤销 ${request.id}`);
+    cancelButton.addEventListener('click', () => cancel(request.id));
+    action.append(cancelButton);
+  }
+  if (request.status === 'active' && request.output.length) {
+    const forkButton = node('button', '分叉');
+    forkButton.type = 'button';
+    forkButton.setAttribute('aria-label', `分叉 ${request.id}`);
+    forkButton.addEventListener('click', () => fork(request));
+    action.append(forkButton);
   }
   row.append(node('td', request.id, 'mono'), state, prompt, output,
     node('td', reasons[request.reason] || '—'), action);
@@ -91,7 +99,7 @@ export function showRun(run, cancel) {
     return element;
   });
   byId('counts').replaceChildren(...counts);
-  const requests = run?.requests.map((request) => requestRow(request, cancel)) || [];
+  const requests = run?.requests.map((request) => requestRow(request, cancel, fork)) || [];
   byId('request-rows').replaceChildren(...(requests.length ? requests : [emptyRow(6, '暂无推理请求')]));
   showPool(run?.pool);
 }
@@ -103,6 +111,11 @@ function eventDetails(event) {
     case 'prefill': return `计算 ${event.computed} · 复用 ${event.reused} · 物理页 ${event.chain.map((id) => `#${id}`).join(' ')}`;
     case 'decode': return `${event.piece || '结束符'} [${event.token}] · 概率 ${event.probability.toFixed(4)}`;
     case 'evict': return event.pages.map((id) => `#${id}`).join(' ');
+    case 'fork': {
+      const shared = event.shared_pages.map((id) => `#${id}`).join(' ') || '无';
+      const promoted = event.promoted.map((id) => `#${id}`).join(' ') || '无';
+      return `自位置 ${event.position} 分出 ${event.request} · 种子 ${event.seed} · 配额 +${event.limit} · 提升 ${promoted} · 共享 ${shared}`;
+    }
     case 'blocked': return `${reasons[event.reason]} · 需要 ${event.pages_needed} 页 / ${event.prefill_cost} 词元`;
     case 'tick': return `解码 ${event.decoded} · 预填 ${event.prefill} · 剩余 ${event.remaining} · 页 ${event.materialized}+${event.reserved}`;
     default: return `${reasons[event.reason] || '—'} · 释放 ${event.freed.length} 页 · 归还 ${event.returned} 保留页`;

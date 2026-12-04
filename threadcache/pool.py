@@ -64,6 +64,34 @@ class Pool:
     def context(self, owner):
         return [cell for number in self.chains[owner] for cell in self.pages[number].cells]
 
+    def promote(self, owner, signature):
+        """把父请求链上已经写满、尚未入索引的整页登记为可共享前缀。
+
+        解码中产生的整页默认保持私有；分叉时父请求此前生成的完整前缀页应被分支
+        按同一物理页共享，因此在分叉当步统一登记。链尾不足一页的半页保持私有。
+        索引键取从链首累计到该页末尾的完整词元前缀，与预填充口径一致。
+        """
+        promoted = []
+        cumulative = []
+        for number in self.chains[owner]:
+            page = self.pages[number]
+            cumulative.extend(page.tokens)
+            if len(page.cells) == self.width and page.prefix is None:
+                key = (signature, tuple(cumulative))
+                if key not in self.index.pages:
+                    self.index.pages[key] = number
+                    page.prefix = key
+                    promoted.append(number)
+        return promoted
+
+    def demote(self, numbers):
+        """撤销 promote 的登记，使分叉失败时页池回到操作前状态。"""
+        for number in numbers:
+            page = self.pages.get(number)
+            if page is not None and page.prefix is not None:
+                self.index.pages.pop(page.prefix, None)
+                page.prefix = None
+
     def release(self, owner, tick):
         freed = []
         for number in self.chains.pop(owner, ()):

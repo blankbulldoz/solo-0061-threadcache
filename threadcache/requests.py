@@ -35,6 +35,8 @@ class Sequence:
     draws: int = 0
     prefill: int = 0
     reused: int = 0
+    parent: str | None = None
+    forked_at: int | None = None
 
     @property
     def deadline(self):
@@ -46,6 +48,7 @@ class Sequence:
             'admitted': self.admitted, 'deadline': self.deadline, 'ended': self.ended,
             'reason': self.reason, 'output': self.output[:], 'text': text(self.output),
             'draws': self.draws, 'prefill': self.prefill, 'reused': self.reused,
+            'parent': self.parent, 'forked_at': self.forked_at,
         }
 
 

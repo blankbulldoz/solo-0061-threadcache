@@ -34,6 +34,7 @@
       "files": [
         "threadcache/settings.py",
         "threadcache/requests.py",
+        "threadcache/constraints.py",
         "threadcache/commands.py"
       ]
     },
@@ -321,6 +322,30 @@
       "success": "中文工作台提供运行和轨迹入口",
       "failure": "未知页面返回结构化错误",
       "verification": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "id": "constrained",
+      "name": "结构约束生成与配额前瞻轨迹",
+      "entry": "POST /api/runs/{id}/commands（submit.request.constraint）",
+      "module_ids": [
+        "wire",
+        "input",
+        "sampling",
+        "clock",
+        "events",
+        "journal",
+        "archive",
+        "bench"
+      ],
+      "steps": [
+        "同一提示前缀下分别提交带不同结构约束的请求并复用共享前缀页",
+        "配额前瞻剪枝局部合法但无法按时收尾的字符，固定种子复现可结束/可续写双分支",
+        "区分提交期无解、完成并读回字段标记、人工取消三类结局",
+        "无约束同行请求与基线 decode 轨迹逐事件一致，约束运行可导出并重放档案"
+      ],
+      "success": "约束输出全部匹配结构并在配额内完成，标记可下游读回，无约束路径不变",
+      "failure": "最短结构超配额或模式非法时提交被拒且游标不推进，运行时死路为 infeasible",
+      "verification": "python3 -m examples.constrained_trace"
     }
   ],
   "complexity": {

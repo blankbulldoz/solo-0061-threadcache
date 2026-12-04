@@ -37,4 +37,42 @@ SQLite 文件默认为 `.threadcache-data/runs.sqlite3`，可用 `--database /pa
 python3 -m examples.walkthrough all
 ```
 
-命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay` 或 `workbench`，例如 `python3 -m examples.walkthrough prefill`。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。
+命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay`、`workbench` 或 `constrained`，例如 `python3 -m examples.walkthrough prefill`。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。
+
+## 结构约束生成
+
+提交请求时可带可选的 `constraint`，声明若干“由现有词元组成的结构”。模式字符串直接用词表字符书写（词表 `1..15` 即 `林桥钟灯云岸潮舟石雨纸弦声。｜`），字段槽写作 `{name}`，字段候选值是一组长度可不同的词元串：
+
+```json
+{
+  "id": "marked-line",
+  "prompt": [1, 2, 3, 4],
+  "limit": 4,
+  "patience": 8,
+  "temperature": 0.7,
+  "seed": 12,
+  "constraint": {
+    "structures": [
+      "林｜桥。",
+      "林｜桥。｜钟。",
+      {"pattern": "{head}｜桥。", "fields": {"head": ["林", "钟林"]}}
+    ]
+  }
+}
+```
+
+- 每种结构编译为有限续写集合；每次解码先求当前输出前缀的**局部合法后继** `local_allowed`，再做配额前瞻：若选某字符后沿最短剩余结构仍不能在 `limit` 个可见词元内收尾，该字符进入 `quota_blocked` 并从有效集 `allowed` 中剪枝。当前前缀本身是完整结构时，结束符 `0` 同时在 `allowed` 中，即“允许结束”与“允许继续”可同时成立。
+- 采样仍走原 `threadcache/sampler.choose`：同一温度、同一请求种子、同一抽彩位置（`draws`），只是分布限制在 `allowed` 上；温度 0 仍在允许集内取最高分、同分取最小编号。无 `constraint` 的请求走原路径，事件与概率逐值不变。
+- 每次约束解码事件新增 `constraint` 观测块（`terminal`、`local_allowed`、`allowed`、`quota_blocked`、`remaining`）；请求快照新增 `markers`，把完成的生成结果直接读回为字段标记（如 `{"head": "林"}`），供下游标记消费。
+- 三类结局可区分：约束最短结构超过 `limit` 或模式含词表外字符/字段不一致时，提交命令返回 HTTP 422（`constraint_infeasible` / `constraint_token` / `constraint_fields`）且不消耗操作游标；可行请求正常 `completed`（`eos` 或 `limit`）并带 `markers`；运行中 `cancel` 仍为 `cancelled/operator` 并保留已生成输出。防御性的运行时死路终态为 `infeasible/constraint_dead_end`。
+- 约束随规范化操作写入 SQLite 与轨迹档案，档案重放按同一契约重建，校验规则不变。
+
+一条可复跑的端到端轨迹（真实 HTTP、临时库、随机端口，含断言与 JSON 证据落盘）：
+
+```bash
+python3 -m examples.constrained_trace            # 打印完整轨迹，全部断言通过时退出码 0
+python3 -m examples.constrained_trace --out /tmp/r003/trace.json
+python3 -m examples.walkthrough constrained      # 同一轨迹的走查清单入口
+```
+
+该轨迹用同一提示前缀 `[1,2,3,4]` 下的五个请求验证：`cs-trap` 首步字符 `钟` 局部合法但最短需 5 词元、超过配额 4 被剪枝，`林` 沿 `林｜桥。` 按时完成并读回 `head=林`；`cs-end`（seed 0）与 `cs-go`（seed 2，T=0.7）在同一决策前缀 `林｜桥。` 上分别抽到结束符与续写 `｜`，复现 `林｜桥。` 与 `林｜桥。｜钟。` 两条分支；`cs-nosolution` 提交期 422 无解、`cs-cancel` 人工取消；无约束同行 `cs-plain`（`[1,2,3,4]`, limit 4, T=0.9, seed 5）与基线 `examples.walkthrough decode` 的 `eos-path` 逐事件词元和概率完全一致（`雨/纸/结束符`）。浏览器工作台的提交表单也提供“结构约束”与“字段候选 JSON”输入，请求行展示读回标记，轨迹表展示有效集与配额剪枝。

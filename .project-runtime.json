@@ -54,6 +54,10 @@
     {
       "workflow_id": "workbench",
       "command": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "workflow_id": "constrained",
+      "command": "python3 -m examples.constrained_trace"
     }
   ]
 }

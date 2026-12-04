@@ -35,6 +35,12 @@
           <label>排队期限<input name="patience" type="number" min="2" max="64" value="8" required></label>
           <label>采样温度<input name="temperature" type="number" min="0" max="2" step="any" value="0" required></label>
           <label>随机种子<input name="seed" type="number" min="0" max="4294967295" value="0" required></label>
+          <label class="span-2">结构约束 · 每行一个由现有词元组成的结构，字段写作 <code>{name}</code>
+            <textarea name="constraint_patterns" rows="2" spellcheck="false" placeholder="林｜桥。&#10;林｜桥。｜钟。&#10;{head}｜桥。"></textarea>
+          </label>
+          <label class="span-2">字段候选值 JSON（可选，值可为不同长度的词元串）
+            <textarea name="constraint_fields" rows="2" spellcheck="false" placeholder='{"head":["林","钟林"]}'></textarea>
+          </label>
           <p class="legend" id="legend"></p><button class="primary" type="submit" disabled>提交请求</button>
         </form>
       </details>

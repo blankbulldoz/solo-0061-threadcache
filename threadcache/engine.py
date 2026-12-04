@@ -7,7 +7,7 @@ from .events import Timeline
 from .faults import Problem
 from .lifecycle import finish
 from .pool import Pool
-from .requests import Request, Sequence, TERMINAL, counts
+from .requests import Sequence, TERMINAL, counts, parse_request
 
 
 class Engine:
@@ -27,7 +27,9 @@ class Engine:
         kind = command['kind']
         if kind == 'submit':
             fields = command['request']
-            self.submit(Request(**{**fields, 'prompt': tuple(fields['prompt'])}))
+            # normalize 已做过一次校验并产出可持久化的 wire 契约；这里按同一契约
+            # 重建带编译约束的 Request，保证运行态与重放态走同一条解析路径。
+            self.submit(parse_request(fields, self.settings, self.model.context))
         elif kind == 'cancel':
             self.cancel(command['id'])
         else:

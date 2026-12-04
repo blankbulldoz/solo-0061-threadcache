@@ -149,9 +149,14 @@ def workbench(client):
     return 'HTML、样式、脚本和本地 JSON 工作台入口可访问'
 
 
+def constrained(client):
+    from .constrained_trace import run_trace
+    return run_trace(client, verbose=False)
+
+
 WALKS = {'open': open_run, 'submit': submit_run, 'prefill': prefill, 'decode': decode_run,
          'cancel': cancel, 'expire': expire, 'evict': evict, 'events': events, 'export': export,
-         'replay': replay, 'workbench': workbench}
+         'replay': replay, 'workbench': workbench, 'constrained': constrained}
 
 
 def main():

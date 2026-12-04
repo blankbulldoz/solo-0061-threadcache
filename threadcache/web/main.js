@@ -109,6 +109,34 @@ byId('submit-form').addEventListener('submit', (event) => {
     if (!pieces.length || pieces.some((piece) => !/^\d+$/.test(piece))) throw new Error('请以逗号或空格分隔词元编号');
     const request = { id: data.get('id'), prompt: pieces.map(Number) };
     for (const key of ['limit', 'patience', 'temperature', 'seed']) request[key] = Number(data.get(key));
+    const patterns = String(data.get('constraint_patterns') || '').split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
+    if (patterns.length) {
+      let fieldMap = {};
+      const fieldsRaw = String(data.get('constraint_fields') || '').trim();
+      if (fieldsRaw) {
+        try {
+          fieldMap = JSON.parse(fieldsRaw);
+        } catch {
+          throw new Error('字段候选值须为合法 JSON 对象，例如 {"head":["林","钟林"]}');
+        }
+        if (typeof fieldMap !== 'object' || Array.isArray(fieldMap) || fieldMap === null) {
+          throw new Error('字段候选值须为 JSON 对象');
+        }
+      }
+      request.constraint = {
+        structures: patterns.map((pattern) => {
+          const names = [...pattern.matchAll(/\{([a-z][a-z0-9_]{0,15})\}/gu)].map((match) => match[1]);
+          const fields = {};
+          for (const name of names) {
+            if (!Array.isArray(fieldMap[name]) || !fieldMap[name].length) {
+              throw new Error(`结构 ${pattern} 的字段 {${name}} 缺少候选值数组`);
+            }
+            fields[name] = fieldMap[name];
+          }
+          return Object.keys(fields).length ? { pattern, fields } : pattern;
+        }),
+      };
+    }
     await change({ kind: 'submit', request });
     event.target.elements.id.value = '';
   });

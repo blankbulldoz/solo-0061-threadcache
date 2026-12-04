@@ -38,4 +38,5 @@ td.empty { color: var(--muted); padding: 1.25rem .9rem; }
 .badge.active { color: var(--mint); background: #233d36; }
 .badge.completed { color: var(--blue); background: #28334b; }
 .badge.cancelled, .badge.expired { color: var(--warm); background: #3f3129; }
+.badge.infeasible { color: #ff9a9a; background: #4a2730; }
 .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }

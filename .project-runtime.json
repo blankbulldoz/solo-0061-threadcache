@@ -54,6 +54,14 @@
     {
       "workflow_id": "workbench",
       "command": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "workflow_id": "prefix-cache",
+      "command": "python3 -m examples.prefix_check all"
+    },
+    {
+      "workflow_id": "prefix-cache-unittest",
+      "command": "python3 -m unittest tests.test_prefix_cache -v"
     }
   ]
 }

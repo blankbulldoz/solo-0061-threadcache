@@ -321,6 +321,26 @@
       "success": "中文工作台提供运行和轨迹入口",
       "failure": "未知页面返回结构化错误",
       "verification": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "id": "prefix-cache-audit",
+      "name": "前缀缓存三层证据验证（资格、因果数值、共享撤销）",
+      "entry": "python3 -m examples.prefix_check all",
+      "module_ids": [
+        "pages",
+        "model",
+        "clock",
+        "journal",
+        "bench"
+      ],
+      "steps": [
+        "固定温度、种子与页位置运行祖先异页、共享撤销与真复用小用例",
+        "独立 Oracle 逐位置核对 logits 与采样，独立前缀调度核对物理页资格",
+        "故障注入自检确认检查能分类资格错、因果错与所有权破坏并定位偏离"
+      ],
+      "success": "全部用例与检查通过，证据档案写出具体前缀、物理页与首个偏离位置",
+      "failure": "报告按资格/数值/采样/所有权分层给出前缀、物理页和最先偏离位置，退出码 1",
+      "verification": "python3 -m examples.prefix_check all"
     }
   ],
   "complexity": {

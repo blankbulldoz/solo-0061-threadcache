@@ -31,10 +31,16 @@ SQLite 文件默认为 `.threadcache-data/runs.sqlite3`，可用 `--database /pa
 
 所有 POST 使用 `application/json`。其他操作命令包括 `{"kind":"advance","steps":1}` 和 `{"kind":"cancel","id":"line-a"}`。一次可推进 1 至 8 步。每次成功写操作返回新的 `revision`；并发冲突为 HTTP 409，刷新状态后可重新执行。界面会将操作和事件游标分开显示。
 
+## 投机解码
+
+运行配置可附加可选的 `"speculation":{"draft":"cedar","length":4}`，让草稿模型（如黄杉）每轮先提至多 `length` 个候选词元，再由主模型（如云杉）同轮评估全部候选位置并逐位校验：命中即提交已评估的位置，失配以主模型自己的抽样替换并丢弃未校验的尾部，全部命中且配额未满时追加一个奖励词元。候选跨过结束符或只剩一个输出名额时，尾部同样在校验处被丢弃，不进入主模型上下文。同提示、同温度、同种子下，投机运行与普通运行的逐词元输出、抽样次数和结束原因完全一致，只是若干词元可在同一步推进。
+
+事件流新增 `speculation` 事件记录每轮草稿、命中数与被丢弃的尾部；请求快照新增 `work` 计数，分别给出目标端评估的词元位置、校验轮次、检查与命中数以及草稿端评估位置，便于对照两种方式的目标端工作量。`python3 -m examples.walkthrough speculation` 用五组对照场景（长段匹配、草稿全中、频繁失配、候选跨过 EOS、单名额收尾）验证一致性并打印工作量对照表。
+
 ## 运行走查
 
 ```bash
 python3 -m examples.walkthrough all
 ```
 
-命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay` 或 `workbench`，例如 `python3 -m examples.walkthrough prefill`。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。
+命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay`、`workbench` 或 `speculation`，例如 `python3 -m examples.walkthrough prefill`。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。

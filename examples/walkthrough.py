@@ -149,9 +149,167 @@ def workbench(client):
     return 'HTML、样式、脚本和本地 JSON 工作台入口可访问'
 
 
+PLAIN_SPEC_SETTINGS = {'model': 'spruce', 'page_size': 2, 'pages': 12, 'lanes': 1, 'token_budget': 6}
+
+
+def speculative_settings(draft):
+    return {**PLAIN_SPEC_SETTINGS, 'speculation': {'draft': draft, 'length': 4}}
+
+
+def decode_stream(events, request):
+    """Per-token output that must be identical across run modes; ticks may differ."""
+    keys = ('request', 'draw', 'position', 'token', 'piece', 'probability')
+    return [{key: event[key] for key in keys} for event in events
+            if event['kind'] == 'decode' and event['request'] == request]
+
+
+def speculation_rounds(events, request):
+    return [event for event in events if event['kind'] == 'speculation' and event['request'] == request]
+
+
+def expected_target_positions(events, request, reason):
+    """Positions the target must evaluate: every drafted candidate plus one cell
+    per committed correction or bonus token. Accepted positions are committed
+    from the verification pass, so they add nothing beyond the drafted count."""
+    decodes = [event for event in events if event['kind'] == 'decode' and event['request'] == request]
+    last_draw = decodes[-1]['draw']
+    total = 0
+    for event in speculation_rounds(events, request):
+        total += len(event['drafted'])
+        emitted = [decode for decode in decodes if decode['tick'] == event['tick']]
+        for decode in emitted[event['matched']:]:
+            if decode['token'] and not (decode['draw'] == last_draw and reason == 'limit'):
+                total += 1
+    return total
+
+
+def chain_tokens(run, request):
+    pages = {page['number']: page['tokens'] for page in run['pool']['pages']}
+    return [token for number in run['pool']['chains'][request] for token in pages[number]]
+
+
+def speculation(client):
+    bad_length = speculative_settings('cedar')
+    bad_length['speculation'] = {'draft': 'cedar', 'length': 0}
+    assert client.create(speculative_settings('missing'), 'spec-bad', 422)['error'] == 'model'
+    assert client.create(bad_length, 'spec-bad', 422)['error'] == 'integer'
+
+    def drain(run, request):
+        for _ in range(30):
+            run = client.change(run, step())
+            if by_name(run)[request]['status'] == 'completed':
+                return run
+        raise AssertionError(f'{request} 未在预期步数内完成')
+
+    def run_request(settings, name, command):
+        run = client.change(client.create(settings, name=name), command)
+        return drain(run, command['request']['id'])
+
+    def parity(plain, spec, request):
+        plain_events, spec_events = client.events(plain)['events'], client.events(spec)['events']
+        assert decode_stream(plain_events, request) == decode_stream(spec_events, request)
+        control, candidate = by_name(plain)[request], by_name(spec)[request]
+        for key in ('output', 'draws', 'reason'):
+            assert control[key] == candidate[key]
+        assert candidate['work']['target_positions'] == expected_target_positions(
+            spec_events, request, candidate['reason'])
+        return control, candidate, plain_events, spec_events
+
+    def paired(name, command, draft='cedar'):
+        request = command['request']['id']
+        plain = run_request(PLAIN_SPEC_SETTINGS, f'{name}-plain', command)
+        spec = run_request(speculative_settings(draft), f'{name}-spec', command)
+        return (spec, *parity(plain, spec, request))
+
+    table = []
+
+    # 长段匹配：一轮校验连续命中四个候选，同一步推进四个位置并带出奖励词元。
+    long_run, control, candidate, plain_events, spec_events = paired(
+        'spec-long', submit('long', [15, 15, 13], limit=12, patience=4, temperature=2.0, seed=7))
+    rounds = speculation_rounds(spec_events, 'long')
+    assert len(rounds) == 1 and rounds[0]['drafted'] == [15, 13, 9, 1] and rounds[0]['matched'] == 4
+    decodes = [event for event in spec_events if event['kind'] == 'decode']
+    assert len(decodes) == 5 and len({event['tick'] for event in decodes}) == 1
+    assert len({event['tick'] for event in plain_events if event['kind'] == 'decode'}) == 5
+    assert (long_run['tick'], candidate['work']['rounds']) == (2, 1)
+    assert candidate['work']['target_positions'] == control['work']['target_positions'] == 4
+    table.append(('长段匹配', control, candidate))
+
+    # 草稿上限：云杉为云杉起草时全部命中，顺序轮次约为抽样的五分之一。
+    _, control, candidate, _, _ = paired(
+        'spec-ceiling', submit('ceiling', [1, 2, 3, 4], limit=12, patience=4, temperature=0.7, seed=12),
+        draft='spruce')
+    work = candidate['work']
+    assert (work['rounds'], work['checks'], work['matched'], work['bonus']) == (3, 10, 10, 2)
+    assert (work['target_positions'], control['work']['target_positions']) == (12, 11)
+    table.append(('草稿全中', control, candidate))
+
+    # 频繁失配：中途检查页链，被否决的草稿没有进入云杉上下文。
+    spec = client.create(speculative_settings('cedar'), name='spec-mismatch-spec')
+    spec = client.change(spec, submit('mismatch', [1, 2, 3, 4], limit=10, patience=4))
+    spec = client.change(spec, step(2))
+    first = speculation_rounds(client.events(spec)['events'], 'mismatch')[0]
+    assert first['matched'] == 0 and first['discarded'] == [5, 3, 1, 15]
+    assert chain_tokens(spec, 'mismatch') == [1, 2, 3, 4] + by_name(spec)['mismatch']['output']
+    spec = drain(spec, 'mismatch')
+    plain = run_request(PLAIN_SPEC_SETTINGS, 'spec-mismatch-plain',
+                        submit('mismatch', [1, 2, 3, 4], limit=10, patience=4))
+    control, candidate, _, _ = parity(plain, spec, 'mismatch')
+    work = candidate['work']
+    assert (work['rounds'], work['matched'], work['checks']) == (10, 0, 10)
+    assert (work['target_positions'], control['work']['target_positions']) == (43, 9)
+    table.append(('频繁失配', control, candidate))
+
+    # 候选跨过结束符：校验在失配或接受的结束符处停止，尾部一律丢弃。
+    spec = client.create(speculative_settings('cedar'), name='spec-eos-spec')
+    spec = client.change(spec, submit('eos-cross', [1, 2, 3, 4], limit=4, patience=4,
+                                      temperature=0.9, seed=5))
+    spec = client.change(spec, step(2))
+    first = speculation_rounds(client.events(spec)['events'], 'eos-cross')[0]
+    assert first['drafted'] == [9, 9, 0, 9] and first['matched'] == 0
+    assert chain_tokens(spec, 'eos-cross') == [1, 2, 3, 4] + by_name(spec)['eos-cross']['output']
+    spec = drain(spec, 'eos-cross')
+    plain = run_request(PLAIN_SPEC_SETTINGS, 'spec-eos-plain',
+                        submit('eos-cross', [1, 2, 3, 4], limit=4, patience=4, temperature=0.9, seed=5))
+    control, candidate, _, spec_events = parity(plain, spec, 'eos-cross')
+    rounds = speculation_rounds(spec_events, 'eos-cross')
+    assert [(event['drafted'], event['matched'], event['discarded']) for event in rounds] == [
+        ([9, 9, 0, 9], 0, [9, 9, 0, 9]), ([9, 0, 9], 0, [9, 0, 9]), ([0, 9], 1, [9])]
+    finished = [event for event in spec_events if event['kind'] == 'completed'][0]
+    assert finished['output'] == [10, 11] and finished['reason'] == 'eos'
+    table.append(('候选跨 EOS', control, candidate))
+
+    # 只剩一个输出名额：草稿长度随剩余配额收缩，最后一轮只提一个词元且不多抽。
+    _, control, candidate, _, spec_events = paired(
+        'spec-slot', submit('one-slot', [1, 1, 1], limit=5, patience=4, temperature=2.0, seed=3))
+    rounds = speculation_rounds(spec_events, 'one-slot')
+    assert [len(event['drafted']) for event in rounds] == [4, 4, 2, 1]
+    assert (rounds[-1]['drafted'], rounds[-1]['matched']) == ([3], 1)
+    assert candidate['reason'] == 'limit' and candidate['work']['bonus'] == 0
+    table.append(('单名额收尾', control, candidate))
+
+    # 投机运行的轨迹档案同样可独立重算。
+    archive = client.archive(long_run)
+    result = client.ask('/api/replay', archive)
+    assert result['verified'] and result['revision'] == long_run['revision']
+    assert result['snapshot'] == {key: value for key, value in long_run.items()
+                                  if key not in ('id', 'revision')}
+
+    print('投机解码对照 · 目标端与草稿端工作量')
+    print('  场景 · 模式 · 抽样 · 顺序轮次 · 命中/检查 · 目标端位置 · 草稿端位置')
+    for label, control, candidate in table:
+        for request, mode in ((control, '普通'), (candidate, '投机')):
+            work = request['work']
+            rounds = work['rounds'] or request['draws']
+            hits = f"{work['matched']}/{work['checks']}" if mode == '投机' else '—'
+            print(f"  {label} · {mode} · {request['draws']} · {rounds} · {hits} · "
+                  f"{work['target_positions']} · {work['draft_positions']}")
+    return '逐词元、抽样次数与结束原因同普通运行一致，一轮最多推进 5 词元，被否决草稿不进云杉上下文'
+
+
 WALKS = {'open': open_run, 'submit': submit_run, 'prefill': prefill, 'decode': decode_run,
          'cancel': cancel, 'expire': expire, 'evict': evict, 'events': events, 'export': export,
-         'replay': replay, 'workbench': workbench}
+         'replay': replay, 'workbench': workbench, 'speculation': speculation}
 
 
 def main():

@@ -1,6 +1,14 @@
 from .generate import decode_one
 from .lifecycle import expire
 from .prefill import fill
+from .speculation import decode_speculative
+
+
+def _decode(engine, sequence):
+    if engine.settings.speculation:
+        decode_speculative(engine, sequence)
+    else:
+        decode_one(engine, sequence)
 
 
 def _admit_waiting(engine, remaining):
@@ -38,7 +46,7 @@ def advance(engine):
     ready = tuple(engine.active)[:budget]
     for owner in ready:
         sequence = engine.active[owner]
-        decode_one(engine, sequence)
+        _decode(engine, sequence)
         if owner in engine.active:
             engine.active.move_to_end(owner)
     admitted, prefill = _admit_waiting(engine, budget - len(ready))

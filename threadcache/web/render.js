@@ -3,7 +3,8 @@ const status = { queued: '排队', active: '生成中', completed: '完成', can
 const reasons = { eos: '结束符', limit: '输出配额', operator: '人工撤销', queue_deadline: '排队期限',
   lanes: '活动名额不足', token_budget: '本步配额不足', page_budget: '可用页不足' };
 const kinds = { opened: '绑定模型', queued: '请求入队', prefill: '预填充', decode: '解码', evict: '页回收',
-  blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期' };
+  blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期',
+  speculation: '投机校验' };
 const pageKinds = { private: '私有', shared: '可共享', idle: '空闲' };
 
 function node(tag, text, className = '') {
@@ -102,6 +103,7 @@ function eventDetails(event) {
     case 'queued': return `排队截止于第 ${event.deadline} 步`;
     case 'prefill': return `计算 ${event.computed} · 复用 ${event.reused} · 物理页 ${event.chain.map((id) => `#${id}`).join(' ')}`;
     case 'decode': return `${event.piece || '结束符'} [${event.token}] · 概率 ${event.probability.toFixed(4)}`;
+    case 'speculation': return `第 ${event.round} 轮 · 草稿 [${event.drafted.join(' ')}] · 命中 ${event.matched} · 弃用 [${event.discarded.join(' ')}]`;
     case 'evict': return event.pages.map((id) => `#${id}`).join(' ');
     case 'blocked': return `${reasons[event.reason]} · 需要 ${event.pages_needed} 页 / ${event.prefill_cost} 词元`;
     case 'tick': return `解码 ${event.decoded} · 预填 ${event.prefill} · 剩余 ${event.remaining} · 页 ${event.materialized}+${event.reserved}`;

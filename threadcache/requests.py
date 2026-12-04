@@ -24,6 +24,20 @@ class Request:
 
 
 @dataclass
+class Work:
+    """Target- and draft-side effort; lets operators compare run modes."""
+    target_positions: int = 0
+    draft_positions: int = 0
+    rounds: int = 0
+    checks: int = 0
+    matched: int = 0
+    bonus: int = 0
+
+    def public(self):
+        return asdict(self)
+
+
+@dataclass
 class Sequence:
     request: Request
     submitted: int
@@ -35,6 +49,8 @@ class Sequence:
     draws: int = 0
     prefill: int = 0
     reused: int = 0
+    work: Work = field(default_factory=Work)
+    draft_cells: list | None = None
 
     @property
     def deadline(self):
@@ -46,6 +62,7 @@ class Sequence:
             'admitted': self.admitted, 'deadline': self.deadline, 'ended': self.ended,
             'reason': self.reason, 'output': self.output[:], 'text': text(self.output),
             'draws': self.draws, 'prefill': self.prefill, 'reused': self.reused,
+            'work': self.work.public(),
         }
 
 

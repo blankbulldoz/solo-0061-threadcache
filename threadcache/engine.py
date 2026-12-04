@@ -14,6 +14,7 @@ class Engine:
     def __init__(self, settings):
         self.settings = settings
         self.model = get_model(settings.model)
+        self.draft_model = get_model(settings.speculation.draft) if settings.speculation else None
         self.pool = Pool(settings)
         self.timeline = Timeline()
         self.tick = 0

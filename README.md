@@ -31,10 +31,12 @@ SQLite 文件默认为 `.threadcache-data/runs.sqlite3`，可用 `--database /pa
 
 所有 POST 使用 `application/json`。其他操作命令包括 `{"kind":"advance","steps":1}` 和 `{"kind":"cancel","id":"line-a"}`。一次可推进 1 至 8 步。每次成功写操作返回新的 `revision`；并发冲突为 HTTP 409，刷新状态后可重新执行。界面会将操作和事件游标分开显示。
 
+提交请求可带自定义终止串：`"stop":["林桥","林桥。"]`（也接受单个字符串、同义字段 `stop_strings` 或词元编号数组如 `[[1,2],[1,2,14]]`）。同起点按最长匹配处理，短串已命中而长串仍可接时会多等一个词元消歧；终止串本身不出现在 `output`/`text` 中。快照提供 `held`、`held_text`、`stop_waiting`、`stop_match`，事件流提供 `stop_candidate`、`stop_wait`、`stop_match`、`stop_flush`。
+
 ## 运行走查
 
 ```bash
 python3 -m examples.walkthrough all
 ```
 
-命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay` 或 `workbench`，例如 `python3 -m examples.walkthrough prefill`。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。
+命令在临时 SQLite 库与随机空闲 HTTP 端口执行实际流程。也可只运行 `open`、`submit`、`prefill`、`decode`、`cancel`、`expire`、`evict`、`events`、`export`、`replay`、`workbench` 或 `stop`，例如 `python3 -m examples.walkthrough prefill`。`stop` 工作流（或直接运行 `python3 -m examples.stopstrings`）用固定权重逐步复跑终止串五场景：接成长串「林桥。」、退回短串「林桥」、半个候选遇 EOS、半个候选用尽配额、等待期间撤销，并逐项核对事件/快照的公开内容不撤回、半截文本放行，以及导出档案在空白服务重放后可见词元与结束原因完全相同。基础项目的自动化测试套件暂缓，清单登记的是可运行的生产流程验证。

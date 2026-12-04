@@ -26,8 +26,13 @@ class Engine:
         command = normalize(self, raw)
         kind = command['kind']
         if kind == 'submit':
-            fields = command['request']
-            self.submit(Request(**{**fields, 'prompt': tuple(fields['prompt'])}))
+            fields = dict(command['request'])
+            fields['prompt'] = tuple(fields['prompt'])
+            if fields.get('stop'):
+                fields['stop'] = tuple(fields['stop'])
+            else:
+                fields['stop'] = ()
+            self.submit(Request(**fields))
         elif kind == 'cancel':
             self.cancel(command['id'])
         else:

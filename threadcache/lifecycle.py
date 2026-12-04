@@ -1,7 +1,7 @@
 from .requests import TERMINAL
 
 
-def finish(engine, sequence, status, reason):
+def finish(engine, sequence, status, reason, stop=None):
     assert status in TERMINAL and sequence.status not in TERMINAL
     owner = sequence.request.id
     engine.waiting.pop(owner, None)
@@ -10,8 +10,12 @@ def finish(engine, sequence, status, reason):
     sequence.status = status
     sequence.ended = engine.tick
     sequence.reason = reason
+    if stop is not None:
+        sequence.stop_info = stop.public()
+    held = list(sequence.gate.held) if sequence.gate is not None else []
     engine.timeline.add(engine.tick, status, request=owner, reason=reason,
-                        freed=freed, returned=returned, output=list(sequence.output))
+                        freed=freed, returned=returned, output=list(sequence.output),
+                        held=held, stop=sequence.stop_info)
 
 
 def expire(engine):

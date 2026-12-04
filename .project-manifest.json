@@ -62,6 +62,7 @@
       "responsibility": "步内批处理、预填、解码及终止",
       "files": [
         "threadcache/engine.py",
+        "threadcache/stops.py",
         "threadcache/clock.py",
         "threadcache/prefill.py",
         "threadcache/generate.py",
@@ -321,6 +322,28 @@
       "success": "中文工作台提供运行和轨迹入口",
       "failure": "未知页面返回结构化错误",
       "verification": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "id": "stop",
+      "name": "自定义终止串最长匹配与等待消歧",
+      "entry": "POST /api/runs/{id}/commands (submit with stop)",
+      "module_ids": [
+        "input",
+        "clock",
+        "events",
+        "journal",
+        "archive",
+        "bench"
+      ],
+      "steps": [
+        "提交带 stop/stop_strings 的请求，同起点长短终止串配置",
+        "逐步观察候选扣下、stop_wait 等待与长串命中/短串退回",
+        "覆盖半截候选遇 EOS/配额与等待期间撤销",
+        "事件与快照核对公开内容不撤回，档案重放一致"
+      ],
+      "success": "五场景的可见词元、待决窗口与结束原因在事件、快照和重放中一致",
+      "failure": "终止串泄漏到可见输出、已公开内容被撤回或重放结果不一致",
+      "verification": "python3 -m examples.stopstrings"
     }
   ],
   "complexity": {

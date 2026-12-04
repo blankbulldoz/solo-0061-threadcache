@@ -1,9 +1,15 @@
 export const byId = (id) => document.getElementById(id);
 const status = { queued: '排队', active: '生成中', completed: '完成', cancelled: '已撤销', expired: '过期' };
-const reasons = { eos: '结束符', limit: '输出配额', operator: '人工撤销', queue_deadline: '排队期限',
+const reasons = { eos: '结束符', limit: '输出配额', stop: '自定义终止串', operator: '人工撤销', queue_deadline: '排队期限',
   lanes: '活动名额不足', token_budget: '本步配额不足', page_budget: '可用页不足' };
 const kinds = { opened: '绑定模型', queued: '请求入队', prefill: '预填充', decode: '解码', evict: '页回收',
-  blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期' };
+  blocked: '暂缓接纳', tick: '步汇总', completed: '完成', cancelled: '撤销', expired: '过期',
+  stop_candidate: '终止候选', stop_wait: '长串等待', stop_match: '终止串命中', stop_flush: '半截放行' };
+const stopResolutions = {
+  long: '接出长串，按最长匹配收尾', exact: '精确命中',
+  short_fallback: '长串接不上，退回短串',
+  closed_eos: 'EOS 终止等待，按短串收尾', closed_limit: '配额终止等待，按短串收尾',
+};
 const pageKinds = { private: '私有', shared: '可共享', idle: '空闲' };
 
 function node(tag, text, className = '') {
@@ -40,8 +46,23 @@ function requestRow(request, cancel) {
   const state = node('td');
   state.append(node('span', status[request.status], `badge ${request.status}`));
   const prompt = node('td', request.prompt.join(' · '), 'mono');
-  const output = node('td', request.text || '—', 'detail');
-  output.title = request.output.join(' · ');
+  const output = node('td', undefined, 'detail');
+  output.append(document.createTextNode(request.text || '—'));
+  output.title = `已公开词元：${request.output.join(' · ')}`;
+  if (request.held_text) {
+    const pending = node('div', `待决「${request.held_text}」（尚未公开）`, 'pending-stop');
+    pending.title = `扣下的候选词元：${request.held.join(' · ')}；等待更长终止串消歧`;
+    output.append(pending);
+  }
+  if (request.stop_match) {
+    output.append(node('div',
+      `终止串「${request.stop_match.string}」· ${stopResolutions[request.stop_match.resolution] || request.stop_match.resolution}`,
+      'stop-hit'));
+  }
+  const reasonCell = node('td', reasons[request.reason] || '—');
+  if (request.reason === 'stop' && request.stop_match) {
+    reasonCell.append(node('div', `命中「${request.stop_match.string}」`, 'stop-hit'));
+  }
   const action = node('td');
   if (request.status === 'queued' || request.status === 'active') {
     const button = node('button', '撤销');
@@ -50,8 +71,7 @@ function requestRow(request, cancel) {
     button.addEventListener('click', () => cancel(request.id));
     action.append(button);
   }
-  row.append(node('td', request.id, 'mono'), state, prompt, output,
-    node('td', reasons[request.reason] || '—'), action);
+  row.append(node('td', request.id, 'mono'), state, prompt, output, reasonCell, action);
   return row;
 }
 
@@ -105,7 +125,22 @@ function eventDetails(event) {
     case 'evict': return event.pages.map((id) => `#${id}`).join(' ');
     case 'blocked': return `${reasons[event.reason]} · 需要 ${event.pages_needed} 页 / ${event.prefill_cost} 词元`;
     case 'tick': return `解码 ${event.decoded} · 预填 ${event.prefill} · 剩余 ${event.remaining} · 页 ${event.materialized}+${event.reserved}`;
-    default: return `${reasons[event.reason] || '—'} · 释放 ${event.freed.length} 页 · 归还 ${event.returned} 保留页`;
+    case 'stop_candidate':
+      return `扣下待决「${event.held_text}」[${event.held.join(', ')}] · 仍可能：${event.alive.join('、')}`;
+    case 'stop_wait':
+      return `短串「${event.matched}」已匹配 [${event.matched_tokens.join(', ')}] · 同起点长串 ${event.longer.join('、')} 可延伸，等待下一词元`;
+    case 'stop_match': {
+      const lookahead = event.lookahead === undefined ? ''
+        : ` · 消歧词元 ${event.lookahead_piece || ''}[${event.lookahead}] 不入可见输出`;
+      return `命中「${event.stop}」[${event.stop_tokens.join(', ')}] · ${stopResolutions[event.resolution] || event.resolution}${lookahead}`;
+    }
+    case 'stop_flush':
+      return `半截候选「${event.text}」[${event.tokens.join(', ')}] 未能成串，作为普通文本放行（${event.cause}）`;
+    default: {
+      const stop = event.stop?.string ? ` · 终止串「${event.stop.string}」` : '';
+      const held = event.held?.length ? ` · 冻结待决 [${event.held.join(', ')}]` : '';
+      return `${reasons[event.reason] || '—'} · 释放 ${event.freed.length} 页 · 归还 ${event.returned} 保留页${stop}${held}`;
+    }
   }
 }
 

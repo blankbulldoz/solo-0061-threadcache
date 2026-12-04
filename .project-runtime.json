@@ -54,6 +54,10 @@
     {
       "workflow_id": "workbench",
       "command": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "workflow_id": "stop",
+      "command": "python3 -m examples.walkthrough stop"
     }
   ]
 }

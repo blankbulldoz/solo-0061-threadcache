@@ -149,9 +149,17 @@ def workbench(client):
     return 'HTML、样式、脚本和本地 JSON 工作台入口可访问'
 
 
+def stop(client):
+    from .stopstrings import run_all
+    summaries = run_all(client, verbose=True)
+    detail = '；'.join(f"{item['id']}:{item['reason']}→「{item['visible_text']}」"
+                       for item in summaries)
+    return f'同起点最长匹配五场景全部核对并通过档案重放（{detail}）'
+
+
 WALKS = {'open': open_run, 'submit': submit_run, 'prefill': prefill, 'decode': decode_run,
          'cancel': cancel, 'expire': expire, 'evict': evict, 'events': events, 'export': export,
-         'replay': replay, 'workbench': workbench}
+         'replay': replay, 'workbench': workbench, 'stop': stop}
 
 
 def main():

@@ -107,10 +107,14 @@ byId('submit-form').addEventListener('submit', (event) => {
   action(async () => {
     const pieces = data.get('prompt').split(/[,，\s]+/u).filter(Boolean);
     if (!pieces.length || pieces.some((piece) => !/^\d+$/.test(piece))) throw new Error('请以逗号或空格分隔词元编号');
+    const stop = String(data.get('stop') || '')
+      .split(/[,，;；\s]+/u).map((value) => value.trim()).filter(Boolean);
     const request = { id: data.get('id'), prompt: pieces.map(Number) };
     for (const key of ['limit', 'patience', 'temperature', 'seed']) request[key] = Number(data.get(key));
+    if (stop.length) request.stop = stop;
     await change({ kind: 'submit', request });
     event.target.elements.id.value = '';
+    event.target.elements.stop.value = '';
   });
 });
 byId('export').addEventListener('click', () => action(async () => {

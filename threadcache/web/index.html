@@ -35,7 +35,10 @@
           <label>排队期限<input name="patience" type="number" min="2" max="64" value="8" required></label>
           <label>采样温度<input name="temperature" type="number" min="0" max="2" step="any" value="0" required></label>
           <label>随机种子<input name="seed" type="number" min="0" max="4294967295" value="0" required></label>
-          <p class="legend" id="legend"></p><button class="primary" type="submit" disabled>提交请求</button>
+          <label class="field-wide">自定义终止串（可选，逗号分隔，按同起点最长匹配）<input name="stop" placeholder="林桥,林桥。" aria-describedby="stop-hint"></label>
+          <p class="legend" id="legend"></p>
+          <p class="legend" id="stop-hint">例：同时配置「林桥」「林桥。」时，匹配到「林桥」后若长串仍可接会多等一个词元；下一词元接不上长串就按「林桥」收尾。终止串本身不进入可见输出，等待期间撤销会保留此前已公开文本。</p>
+          <button class="primary" type="submit" disabled>提交请求</button>
         </form>
       </details>
     </section>

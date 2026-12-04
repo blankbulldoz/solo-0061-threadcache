@@ -44,3 +44,7 @@ main { max-width: 1440px; margin: 0 auto; padding: 1.65rem 2rem 3rem; }
   .counts div { padding: .55rem .38rem; }
   .panel-head { align-items: start; }
 }
+
+/* 订阅页布局补充 */
+.runbar .toolbar { flex-wrap: wrap; gap: .6rem; }
+.subscribe-grid .panel { min-width: 0; }

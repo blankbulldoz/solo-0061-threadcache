@@ -1,6 +1,7 @@
 import logging
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 from . import webassets
 from .codec import decode, encode
@@ -8,6 +9,7 @@ from .faults import Problem
 from .routes import route_request
 from .service import Service
 from .store import Store
+from .stream import DEFAULT_STREAM_CAPACITY, handle_stream, stream_run_name
 
 BODY_LIMIT = 256 * 1024
 
@@ -59,6 +61,10 @@ class Handler(BaseHTTPRequestHandler):
                     data, mime = asset
                     self._respond(200, data, mime)
                     return
+                parts = urlsplit(self.path)
+                if self.command == 'GET' and stream_run_name(parts.path) is not None:
+                    handle_stream(self, self.server.service, parts)
+                    return
             body = self._body() if method == 'POST' else None
             status, result = route_request(self.server.service, method, self.path, body)
             self._json(status, result)
@@ -79,6 +85,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
-    def __init__(self, address, database):
-        self.service = Service(Store(database))
+    def __init__(self, address, database, stream_capacity=DEFAULT_STREAM_CAPACITY, stream_sndbuf=None):
+        self.stream_sndbuf = stream_sndbuf
+        self.service = Service(Store(database), stream_capacity=stream_capacity)
         super().__init__(address, Handler)

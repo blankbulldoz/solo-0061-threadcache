@@ -73,7 +73,8 @@
       "name": "有序观察证据和事件游标",
       "responsibility": "有序观察证据和事件游标",
       "files": [
-        "threadcache/events.py"
+        "threadcache/events.py",
+        "threadcache/stream.py"
       ]
     },
     {
@@ -106,7 +107,9 @@
         "threadcache/web/layout.css",
         "threadcache/web/main.js",
         "threadcache/web/http.js",
-        "threadcache/web/render.js"
+        "threadcache/web/render.js",
+        "threadcache/web/subscribe.html",
+        "threadcache/web/subscribe.js"
       ]
     }
   ],
@@ -321,6 +324,28 @@
       "success": "中文工作台提供运行和轨迹入口",
       "failure": "未知页面返回结构化错误",
       "verification": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "id": "stream",
+      "name": "SSE 订阅、游标补齐与积压上限复现",
+      "entry": "GET /api/runs/{id}/stream",
+      "module_ids": [
+        "wire",
+        "events",
+        "journal",
+        "clock",
+        "bench"
+      ],
+      "steps": [
+        "GET /api/runs/{id}/stream?after=0 建立 text/event-stream",
+        "先回放持久事件再切实时，按 seq 去重",
+        "慢订阅 capacity=8 被大突发打满，统计 recent 记录 dropped 与 backlog_overflow",
+        "resync 后用最后游标重连，从 SQLite 重建补齐",
+        "两个交错请求以 completed/limit 与 cancelled/operator 结束并逐条核对"
+      ],
+      "success": "43 项校验通过：A 单连接收齐 1..42，B 一次 resync 重连后收齐 1..42",
+      "failure": "序号重复/缺口、词元或终止边界不一致、命令被慢订阅阻塞",
+      "verification": "python3 -m examples.stream_demo --quiet"
     }
   ],
   "complexity": {

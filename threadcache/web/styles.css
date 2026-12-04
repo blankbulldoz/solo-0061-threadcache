@@ -39,3 +39,31 @@ td.empty { color: var(--muted); padding: 1.25rem .9rem; }
 .badge.completed { color: var(--blue); background: #28334b; }
 .badge.cancelled, .badge.expired { color: var(--warm); background: #3f3129; }
 .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+
+/* 订阅页 */
+.button-link { display: inline-flex; align-items: center; min-height: 2.35rem; padding: .45rem .9rem;
+  border: 1px solid var(--line); border-radius: 6px; background: #202638; color: inherit;
+  font-size: .83rem; text-decoration: none; white-space: nowrap; }
+.button-link:hover { border-color: var(--mint); }
+.inline-field { display: flex; flex-direction: column; gap: .25rem; font-size: .76rem; }
+.inline-field input { min-width: 7.5rem; }
+.subscribe-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+  grid-template-areas: "tokens backlog" "stream stream"; gap: 1rem; align-items: start; }
+.subscribe-grid > section:nth-child(1) { grid-area: tokens; }
+.subscribe-grid > aside { grid-area: backlog; }
+.subscribe-grid > section.timeline { grid-area: stream; }
+.request-cards { display: grid; gap: .75rem; padding: .9rem; }
+.request-card { border: 1px solid var(--line); border-radius: 8px; padding: .8rem .9rem; background: #151923; }
+.request-card-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .55rem; }
+.token-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.token-chip { font-size: .85rem; padding: .18rem .5rem; border-radius: 999px; background: #233d36;
+  color: var(--mint); border: 1px solid #417d68; font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+.terminal-boundary { margin-top: .55rem; overflow-wrap: anywhere; }
+.kind-decode { color: var(--mint); }
+.kind-completed { color: var(--blue); }
+.kind-cancelled, .kind-expired { color: var(--warm); }
+tr.backlog-overflow td { background: #33241f; }
+#event-rows td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+  .subscribe-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tokens" "backlog" "stream"; }
+}

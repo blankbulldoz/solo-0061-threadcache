@@ -145,13 +145,21 @@ def workbench(client):
     assert '<html lang="zh-CN">' in index and '前缀页池' in index
     assert "'/api/demo'" in client.ask('/main.js')
     assert '.page-meter' in client.ask('/layout.css')
+    subscribe = client.ask('/subscribe')
+    assert '事件订阅页（SSE）' in subscribe and '/subscribe.js' in subscribe
+    assert 'EventSource' in client.ask('/subscribe.js')
     assert client.ask('/no-page', expected=404)['error'] == 'route'
-    return 'HTML、样式、脚本和本地 JSON 工作台入口可访问'
+    return 'HTML、样式、脚本、订阅页和本地 JSON 工作台入口可访问'
+
+
+def stream(client):
+    from .stream_demo import run_scenario
+    return run_scenario(verbose=False)
 
 
 WALKS = {'open': open_run, 'submit': submit_run, 'prefill': prefill, 'decode': decode_run,
          'cancel': cancel, 'expire': expire, 'evict': evict, 'events': events, 'export': export,
-         'replay': replay, 'workbench': workbench}
+         'replay': replay, 'workbench': workbench, 'stream': stream}
 
 
 def main():

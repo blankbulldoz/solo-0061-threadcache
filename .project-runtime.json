@@ -54,6 +54,14 @@
     {
       "workflow_id": "workbench",
       "command": "python3 -m examples.walkthrough workbench"
+    },
+    {
+      "workflow_id": "stream",
+      "command": "python3 -m examples.walkthrough stream"
+    },
+    {
+      "workflow_id": "stream-scenario",
+      "command": "python3 -m examples.stream_demo --quiet"
     }
   ]
 }

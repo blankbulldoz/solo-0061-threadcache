@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>弦栈 · 事件订阅</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/layout.css">
+  <script type="module" src="/subscribe.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><span class="mark" aria-hidden="true">≋</span><strong>弦栈</strong><span>事件订阅页（SSE）</span></div>
+  <div class="run-picker"><a class="button-link" href="/">返回工作台</a></div>
+</header>
+<main>
+  <div class="runbar">
+    <div>
+      <h1>一次订阅，边生成边收</h1>
+      <p class="muted">连接 <code>/api/runs/&lt;运行&gt;/stream?after=&lt;游标&gt;</code>：先回放持久事件，再切实时；断开或收到 resync 后，浏览器用 Last-Event-ID 自动带游标补齐。</p>
+    </div>
+    <div class="toolbar">
+      <label class="inline-field">运行编号
+        <input id="run-id" list="run-list" value="duet" placeholder="duet" required>
+        <datalist id="run-list"></datalist>
+      </label>
+      <label class="inline-field">起始游标 after
+        <input id="after" type="number" min="0" max="100000" value="0">
+      </label>
+      <label class="inline-field">积压上限 capacity
+        <input id="capacity" type="number" min="1" max="4096" placeholder="服务端默认">
+      </label>
+      <button id="connect" class="primary">订阅</button>
+      <button id="disconnect" disabled>断开</button>
+    </div>
+  </div>
+  <p id="notice" role="status" class="notice" hidden></p>
+
+  <div class="subscribe-grid">
+    <section class="panel" aria-labelledby="tokens-heading">
+      <div class="panel-head">
+        <h2 id="tokens-heading">各请求词元与终止边界</h2>
+        <span id="conn-state" class="badge">未连接</span>
+      </div>
+      <div id="request-cards" class="request-cards"><p class="muted">订阅后这里按请求累加词元，终止时显示原因与事件序号。</p></div>
+    </section>
+
+    <aside class="panel" aria-labelledby="backlog-heading">
+      <div class="panel-head"><h2 id="backlog-heading">订阅积压（可观察上限）</h2><button id="refresh-stats">刷新</button></div>
+      <p class="muted">每 0.5 秒读取 <code>/api/runs/&lt;运行&gt;/subscriptions</code>；recent 保留因溢出注销的订阅记录。</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>订阅</th><th>状态</th><th>队列/上限</th><th>高水位</th><th>丢弃</th><th>关闭原因</th></tr></thead>
+        <tbody id="sub-rows"><tr><td colspan="6" class="empty">尚无订阅统计</td></tr></tbody>
+      </table></div>
+    </aside>
+
+    <section class="panel timeline" aria-labelledby="stream-heading">
+      <div class="panel-head">
+        <h2 id="stream-heading">SSE 事件流</h2>
+        <div class="toolbar"><span id="cursor-readout" class="clock">最后游标 —</span><button id="clear-log">清空</button></div>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>seq</th><th>步</th><th>事件</th><th>请求</th><th>观测</th></tr></thead>
+        <tbody id="event-rows"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -58,6 +58,8 @@ async function nextEvents() {
 
 async function display(snapshot, reset) {
   run = snapshot;
+  const subscribeLink = byId('subscribe-link');
+  if (subscribeLink) subscribeLink.href = `/subscribe?run=${encodeURIComponent(run.id)}`;
   if (reset) {
     cursor = 0;
     events = [];

@@ -9,6 +9,8 @@ ASSETS = {
     '/main.js': ('main.js', 'text/javascript'),
     '/http.js': ('http.js', 'text/javascript'),
     '/render.js': ('render.js', 'text/javascript'),
+    '/subscribe': ('subscribe.html', 'text/html'),
+    '/subscribe.js': ('subscribe.js', 'text/javascript'),
 }
 
 

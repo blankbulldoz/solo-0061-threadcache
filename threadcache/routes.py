@@ -45,6 +45,8 @@ def route_request(service, method, target, body=None):
                 return 200, service.change(name, body)
             if (method, action) == ('GET', 'events'):
                 return 200, service.events(name, **{'after': 0, 'limit': 100, **parameters(parts.query)})
+            if (method, action) == ('GET', 'subscriptions'):
+                return 200, service.subscriptions(name)
             if (method, action) == ('GET', 'archive'):
                 return 200, service.export(name)
     raise Problem('route', '找不到该服务入口', 404)
